@@ -4,6 +4,7 @@
 // Everything read or changed here goes through the database's safety rules as this person,
 // so they only ever see and edit their own nonprofit. Typed text is shown with textContent only.
 
+import { identifyOwner, track } from "./analytics.js";
 import { STRIPE_PUBLISHABLE_KEY } from "./config.js";
 import {
   amountLabel, DEFAULT_FOCUS, FACT_PICKS, MORE_PHOTOS_MAX, PHOTO_MAX_BYTES, checklist, validateItemExtras, validateSponsorSettings, clampFocus, countsByItem, fitWithin, focusFromClick, followedMost,
@@ -89,6 +90,7 @@ async function loadNonprofit(nonprofitId) {
   state.nonprofit = np.data;
   state.items = items.data;
   state.sponsors = sponsors.data;
+  identifyOwner(state.user?.id, state.nonprofit?.id);
 }
 
 async function refreshStripeStatus() {
@@ -446,26 +448,42 @@ function openItem(item) {
 async function openShare(item = null) {
   const np = state.nonprofit;
   const link = shareLink(np.slug, item?.name ?? null);
+  const tagged = (source) => shareLink(np.slug, item?.name ?? null, source); // same page, tagged with where it was shared
   $("share-title").textContent = item ? `Share ${item.name}` : "Share your page";
   $("share-sub").textContent = np.name;
   $("share-url").textContent = link.replace(/^https:\/\//, "");
   $("share-copy").textContent = "Copy link";
   $("share-copy").onclick = async () => {
     try {
-      await navigator.clipboard.writeText(link);
+      await navigator.clipboard.writeText(tagged("copied_link"));
       $("share-copy").textContent = "Copied";
+      track("link_shared", { nonprofit_id: np.id, dog_id: item?.id ?? null, how: "copy" });
     } catch {
       $("share-copy").textContent = "Copy it above";
     }
   };
   // On phones: the phone's own share menu (Messages, Facebook, email...).
   $("share-native").hidden = typeof navigator.share !== "function";
-  $("share-native").onclick = () => navigator.share({ title: item ? `Sponsor ${item.name}` : np.name, url: link }).catch(() => {});
+  $("share-native").onclick = () => {
+    track("link_shared", { nonprofit_id: np.id, dog_id: item?.id ?? null, how: "phone_share" });
+    navigator.share({ title: item ? `Sponsor ${item.name}` : np.name, url: tagged("phone_share") }).catch(() => {});
+  };
+  $("share-facebook").textContent = "Copy link for Facebook";
+  $("share-facebook").onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(tagged("facebook"));
+      $("share-facebook").textContent = "Copied. Paste it in your Facebook post";
+      track("link_shared", { nonprofit_id: np.id, dog_id: item?.id ?? null, how: "facebook" });
+    } catch {
+      $("share-facebook").textContent = "Copy the link above";
+    }
+  };
   $("share-sign").href = signLink(np.slug, item?.name ?? null);
   $("share-dialog").showModal();
-  const hasQr = await drawQr($("share-qr"), link);
+  const hasQr = await drawQr($("share-qr"), tagged("qr"));
   $("share-qr-wrap").hidden = !hasQr;
   $("share-download").onclick = () => {
+    track("link_shared", { nonprofit_id: np.id, dog_id: item?.id ?? null, how: "qr" });
     $("share-qr").toBlob((blob) => {
       if (!blob) return;
       const a = document.createElement("a");
@@ -601,6 +619,7 @@ $("item-form").addEventListener("submit", async (event) => {
     const { error } = await query;
     if (error) throw new Error(error.code === "23505" ? "You already have one with that name." : "That didn't save. Please try again.");
     $("item-dialog").close();
+    if (!state.editing) track("dog_added", { nonprofit_id: state.nonprofit.id, how: "form" });
     toast(state.editing ? "Saved" : `${result.values.name} added`);
     await reload();
   } catch (error) {
@@ -869,6 +888,7 @@ $("update-form").addEventListener("submit", async (event) => {
   try {
     const result = await callServer("sponsor-email", { action: "post", itemId: item.id, text, photoUrl: state.updatePhoto || null });
     $("update-dialog").close();
+    track("update_posted", { nonprofit_id: state.nonprofit.id, dog_id: item.id, photo: Boolean(state.updatePhoto) });
     toast(postSummary(item.name, result));
   } catch (error) {
     $("update-send").disabled = false;

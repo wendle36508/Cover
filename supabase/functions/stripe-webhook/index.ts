@@ -5,6 +5,7 @@
 // Every message's signature is checked with the webhook secret before anything is trusted.
 // Each event is logged once (Stripe can resend), then sponsor statuses are updated.
 
+import { paidEvent, sendEvents } from "../_shared/analytics.js";
 import Stripe from "npm:stripe@23";
 import { adminDatabase, json, requireSetting, stripeClient } from "../_shared/clients.ts";
 import { accountHealth } from "../_shared/connect.js";
@@ -104,16 +105,25 @@ Deno.serve(async (request) => {
     }
   }
 
+  const justPaid: Record<string, unknown>[] = [];
   for (const change of changes) {
     let query = db.from("sponsors").update(change.set);
     query = change.by === "session" ? query.eq("stripe_checkout_session_id", change.id) : query.eq("stripe_subscription_id", change.id);
     if (change.onlyIfPending) query = query.eq("status", "pending");
-    const { error } = await query;
+    const { data: updated, error } = await query.select("id, nonprofit_id, item_id, interval, amount_cents, analytics_id");
     if (error) {
       console.error("Couldn't update sponsor for event", event.id, error);
       await db.from("stripe_events").delete().eq("id", event.id); // so Stripe's retry gets processed
       return json({ error: "Try again." }, 500);
     }
+    // A checkout that just went from "pending" to paid: the funnel's last step (analytics).
+    const paidNow = ["checkout.session.completed", "checkout.session.async_payment_succeeded"].includes(event.type)
+      && ["active", "gave_once"].includes(String(change.set.status));
+    if (paidNow) justPaid.push(...(updated ?? []));
+  }
+  if (justPaid.length) {
+    const key = Deno.env.get("POSTHOG_PROJECT_KEY") ?? "";
+    await sendEvents(justPaid.map((sponsor) => paidEvent(key, sponsor))); // never throws; payments never wait on it
   }
   return json({ received: true }, 200);
 });

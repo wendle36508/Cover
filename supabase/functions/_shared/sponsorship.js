@@ -5,6 +5,7 @@
 // Sign-up checks mirror docs/js/sponsor.js (the browser checks them first for speed; the server
 // checks again because anyone can send requests straight to the server).
 
+import { cleanAnalyticsId } from "./analytics.js";
 import { formatCents, oneTimeFeeCents } from "./fees.js";
 
 export const LIMITS = { firstName: 40, email: 254, businessName: 80 };
@@ -59,6 +60,7 @@ export function readSignup(body) {
     coverFee: body.coverFee === true,
     ...readGiving(body),
     returnTo: body.returnTo === "sponsor" ? "sponsor" : "give",
+    analyticsId: cleanAnalyticsId(body.analyticsId), // the visitor's anonymous analytics id, or null
   };
 }
 

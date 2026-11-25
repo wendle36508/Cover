@@ -5,6 +5,7 @@
 // Everything a nonprofit typed is shown as plain text (textContent), never as HTML.
 // Until the new checkout (phase 3), the Sponsor buttons open the current checkout on give.html.
 
+import { track } from "./analytics.js";
 import { applyBrand, safeImageUrl } from "./brand.js";
 import { openCheckout, setUpCheckout, showReturnThanks } from "./checkout.js";
 import { loadLiveOrg } from "./live.js";
@@ -223,7 +224,7 @@ const WALL_FIRST_SHOW = 24; // names on the card before "See everyone"
 function thankYouWall() {
   const names = org.wall ?? [];
   if (!names.length) return null;
-  const wall = el("section", "thanks-wall sp-wall");
+  const wall = el("section", "thanks-wall sp-wall ph-private"); // names: hidden in replays
   const c = el("div", "container");
   const card = el("div", "note-card");
   const title = el("h2", "sp-h2", "Thank you, ");
@@ -355,7 +356,7 @@ function buyBox(item) {
 function shareBox(item) {
   const box = el("div", "sp-share");
   box.append(el("b", "", `Know someone who'd love ${item.name}?`));
-  const url = shareLink(org.slug, item.name);
+  const url = shareLink(org.slug, item.name, "sponsor_share");
   const copy = el("button", "", "Copy link");
   copy.type = "button";
   copy.addEventListener("click", async () => {
@@ -468,6 +469,8 @@ async function start() {
   if (view.page === "profile") drawProfile(view.item);
   else if (view.page === "browse") drawBrowse();
   else drawHome();
+  track("nonprofit_viewed", { org: org.slug, nonprofit_id: org.id ?? null, page: view.page });
+  if (view.page === "profile") track("dog_viewed", { org: org.slug, nonprofit_id: org.id ?? null, dog_id: view.item.id });
   if (location.hash) document.querySelector(location.hash)?.scrollIntoView();
   if (params.has("session_id")) showReturnThanks(org); // back from a bank app or similar
 }

@@ -65,7 +65,7 @@ async function start() {
     sheet.append(photo);
   }
 
-  const link = shareLink(org.slug, item?.name ?? null);
+  const link = shareLink(org.slug, item?.name ?? null, "qr_sign"); // the printed sign's QR code
   const scan = el("div", "scan");
   const canvas = el("canvas");
   const words = el("div");

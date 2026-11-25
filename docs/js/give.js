@@ -5,6 +5,7 @@
 // The made-up demo nonprofits (orgs.js) run the same flow with no payment, saving to this browser only.
 // Anything a visitor types is shown with textContent (never as HTML), so it can't inject code.
 
+import { track } from "./analytics.js";
 import { applyBrand, pageLinks, safeImageUrl } from "./brand.js";
 import { STRIPE_PUBLISHABLE_KEY } from "./config.js";
 import { coveredTotalCents, formatCents } from "./fees.js";
@@ -223,6 +224,7 @@ function drawOthers(item) {
 /** Show one dog's own page. push: false when it comes from the link or the back button. */
 function openDog(item, push = true) {
   if (!item) return;
+  if (org.live) track("dog_viewed", { org: org.slug, nonprofit_id: org.id ?? null, dog_id: item.id });
   const label = org.navLabel && org.navLabel !== "Sponsor" ? `All ${org.navLabel.toLowerCase()}` : "See everyone";
   $("dog-back").textContent = `← ${label}`;
   drawGallery(item);
@@ -449,6 +451,7 @@ function openDialog(itemName) {
   dialog.showModal();
   form.elements.firstName.focus();
   startTurnstile();
+  if (org.live) track("sponsor_clicked", { org: org.slug, nonprofit_id: org.id ?? null, dog_id: currentItem.id, page: "give" });
 }
 
 function closeDialog() {
@@ -498,6 +501,7 @@ async function showCardForm(values) {
     });
     $("pay-status").hidden = true;
     checkout.mount("#pay-mount");
+    track("checkout_started", { org: org.slug, nonprofit_id: org.id ?? null, dog_id: currentItem.id, interval: "month", gift: false });
   } catch (error) {
     showPayError(error instanceof Error ? error.message : "Something went wrong. Please try again.");
   }
@@ -641,6 +645,7 @@ async function start() {
     org = live;
     const latest = live.recent[0];
     drawAll(latest ? { name: latest.display_name, item: latest.item_name, when: latest.joined_at } : null);
+    track("nonprofit_viewed", { org: live.slug, nonprofit_id: live.id ?? null, page: "give" });
     openDogFromLink();
     if (params.has("session_id")) showReturnThanks();
     return;

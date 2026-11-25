@@ -69,7 +69,7 @@
         <b id="covered"></b> <span style="color:var(--muted);font-size:14px" id="goal"></span>
         <div class="bar" style="margin-top:12px" role="progressbar" aria-label="Monthly goal covered" id="bar-wrap"><i id="bar"></i></div>
       </div>
-      <div class="float new shadow" id="toast" aria-live="polite"><span class="check" data-check></span><div><strong id="toast-a"></strong><span id="toast-b"></span></div></div>
+      <div class="float new shadow ph-private" id="toast" aria-live="polite"><span class="check" data-check></span><div><strong id="toast-a"></strong><span id="toast-b"></span></div></div>
     </div>
   </div>
 </header>
@@ -87,7 +87,7 @@
 </section>
 
 <!-- Thank-you wall: only sponsors who ticked the box. Names only: no counts, no dogs. -->
-<section class="section thanks-wall" id="thanks-wall" hidden>
+<section class="section thanks-wall ph-private" id="thanks-wall" hidden>
   <div class="container">
     <div class="eyebrow">Our sponsors</div>
     <div class="note-card">
@@ -222,5 +222,6 @@
 </dialog>
 
 <script type="module" src="js/give.js"></script>
+<script type="module" src="js/analytics.js"></script>
 </body>
 </html>

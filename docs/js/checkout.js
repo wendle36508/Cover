@@ -4,6 +4,7 @@
 // Then the same robot check and Stripe card form as today's checkout, on the nonprofit's own account.
 // The server checks everything again (create-sponsorship).
 
+import { track } from "./analytics.js";
 import { buttonText, dollars, frequency, frequencyNote, FREQUENCIES, GIFTS_READY, latestGiftDay, readAmount, todayIso } from "./checkout-logic.js";
 import { STRIPE_PUBLISHABLE_KEY, TURNSTILE_SITE_KEY } from "./config.js";
 import { coveredTotalCents, formatCents } from "./fees.js";
@@ -140,6 +141,7 @@ export function openCheckout(org, item) {
   step("co-form");
   $("checkout").showModal();
   $("co-amount").focus();
+  track("sponsor_clicked", { org: org.slug, nonprofit_id: org.id ?? null, dog_id: item.id, page: "sponsor" });
   startTurnstile();
 }
 
@@ -222,6 +224,7 @@ async function pay(values) {
     });
     $("co-pay-status").hidden = true;
     state.checkout.mount("#co-pay-mount");
+    track("checkout_started", { org: state.org.slug, nonprofit_id: state.org.id ?? null, dog_id: state.item.id, interval: state.interval, gift: Boolean(values.gift) });
   } catch (error) {
     payError(error instanceof Error ? error.message : "Something went wrong. Please try again.");
   }

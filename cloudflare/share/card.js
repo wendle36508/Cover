@@ -26,11 +26,25 @@ export function shareUrl(orgSlug, dogName = null) {
   return dogName ? `${SHARE_ORIGIN}/${orgSlug}/${itemSlug(dogName)}` : `${SHARE_ORIGIN}/${orgSlug}`;
 }
 
-/** Where a person lands: the real sponsor page (and that dog's own page). */
-export function destinationUrl(orgSlug, dogName = null) {
+const CAMPAIGN_KEYS = ["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term"];
+
+/** The campaign tags in a share link's address (utm_source=qr...), tidy and short. Others are dropped. */
+export function campaignParams(search) {
+  const params = new URLSearchParams(search ?? "");
+  const kept = [];
+  for (const key of CAMPAIGN_KEYS) {
+    const value = params.get(key);
+    if (value && /^[A-Za-z0-9_.-]{1,60}$/.test(value)) kept.push([key, value]);
+  }
+  return kept;
+}
+
+/** Where a person lands: the real sponsor page (and that dog's own page), keeping any campaign tags. */
+export function destinationUrl(orgSlug, dogName = null, campaign = []) {
   const url = new URL("/give.html", SITE);
   url.searchParams.set("org", orgSlug);
   if (dogName) url.searchParams.set("dog", itemSlug(dogName));
+  for (const [key, value] of campaign ?? []) url.searchParams.set(key, value);
   return url.href;
 }
 
@@ -52,7 +66,7 @@ const httpsOnly = (url) => (typeof url === "string" && /^https:\/\/[^\s"'<>]+$/.
  * The preview card for one nonprofit (from the share_card database function), optionally one dog.
  * An unknown dog falls back to the nonprofit's card. Returns { title, description, image, shareUrl, destination }.
  */
-export function cardFor(org, dogSlug = null) {
+export function cardFor(org, dogSlug = null, campaign = []) {
   const items = Array.isArray(org?.items) ? org.items : [];
   const dog = dogSlug ? items.find((item) => itemSlug(item.name) === dogSlug) ?? null : null;
   const price = Number(org.price_cents) > 0 ? ` for ${dollars(org.price_cents)} a month` : "";
@@ -63,7 +77,7 @@ export function cardFor(org, dogSlug = null) {
       description: `${dog.badge ? `${dog.badge}. ` : ""}Sponsor ${dog.name}${price} and get photos and news. Every gift goes into one fund for everyone at ${org.name}.`,
       image: httpsOnly(dog.photo_url) ?? httpsOnly(org.cover_photo) ?? FALLBACK_IMAGE,
       shareUrl: shareUrl(org.slug, dog.name),
-      destination: destinationUrl(org.slug, dog.name),
+      destination: destinationUrl(org.slug, dog.name, campaign),
     };
   }
   return {
@@ -71,7 +85,7 @@ export function cardFor(org, dogSlug = null) {
     description: `Monthly sponsorship${price}. Pick ${one ? `a ${one}` : "one"} to follow and get photos and news. Every gift goes into one fund for everyone at ${org.name}.`,
     image: httpsOnly(org.cover_photo) ?? httpsOnly(items.find((item) => httpsOnly(item.photo_url))?.photo_url) ?? FALLBACK_IMAGE,
     shareUrl: shareUrl(org.slug),
-    destination: destinationUrl(org.slug),
+    destination: destinationUrl(org.slug, null, campaign),
   };
 }
 
