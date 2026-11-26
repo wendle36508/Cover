@@ -4,7 +4,7 @@
 //   nonprofit_viewed -> dog_viewed -> sponsor_clicked -> checkout_started -> paid (sent by Cover's server)
 // Nothing personal goes in an event: Cover's own ids (nonprofit, dog) and page names only.
 
-import { POSTHOG_HOST, POSTHOG_KEY } from "./config.js";
+import { POSTHOG_HOST, POSTHOG_KEY } from "./config.js?v=20261128a";
 import { analyticsAllowed, pageKind, posthogOptions } from "./analytics-logic.js";
 
 let on = false;

@@ -99,6 +99,109 @@ function forgetToken() {
   }
 }
 
+// ---------- Sign in on this computer by opening the email on a phone (Nov 25, 2026) ----------
+// The computer keeps a secret and shows a 4-digit number. The emailed link asks the phone "Does your computer
+// show 4821?"; after a yes, this page picks up its sign-in by itself (it checks every few seconds).
+
+const WAIT_KEY = "cover-gifts-wait"; // { wait, secret } for this browser, so a link opened here needs no question
+const POLL_MS = 3000;
+const WAIT_MS = 15 * 60000;
+let waitRun = 0; // bumped whenever the page moves on, so an old check stops
+
+function newSecret() {
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  return btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+function rememberWait(value) {
+  try {
+    if (value) localStorage.setItem(WAIT_KEY, JSON.stringify(value));
+    else localStorage.removeItem(WAIT_KEY);
+  } catch {
+    // storage blocked: the number question still works
+  }
+}
+
+function rememberedWait() {
+  try {
+    return JSON.parse(localStorage.getItem(WAIT_KEY) ?? "null");
+  } catch {
+    return null;
+  }
+}
+
+/** On the computer: check every few seconds until the phone says yes, then sign in here. */
+async function waitForPhone(wait, secret, status) {
+  const run = ++waitRun;
+  const started = Date.now();
+  while (run === waitRun && Date.now() - started < WAIT_MS) {
+    await new Promise((resolve) => setTimeout(resolve, POLL_MS));
+    if (run !== waitRun) return;
+    let result;
+    try {
+      result = await call("check_wait", { wait, secret });
+    } catch {
+      continue; // a blip: try again on the next check
+    }
+    if (result.status === "signed_in" && result.token) {
+      rememberWait(null);
+      token = result.token;
+      try {
+        sessionStorage.setItem(TOKEN_KEY, token);
+      } catch {
+        // storage blocked: signed in for this visit
+      }
+      data = await call("overview");
+      drawGifts();
+      track("my_sponsorships_viewed", { gifts: data.gifts.length, how: "phone" }); // signed in from the phone's yes
+      return;
+    }
+    if (result.status === "expired") break;
+  }
+  if (run === waitRun) status.textContent = "This sign-in timed out. Open the link from your email on this computer, or ask for a new one.";
+}
+
+/** On the phone (or any other device) that opened the link: ask before signing the other computer in. */
+async function offerOtherComputer(wait) {
+  const mine = rememberedWait();
+  if (mine?.wait === wait) {
+    // Opened in the same browser that asked: sign that tab in too, no question needed.
+    call("approve_wait", { wait }).catch(() => {});
+    rememberWait(null);
+    return;
+  }
+  let info;
+  try {
+    info = await call("wait_info", { wait });
+  } catch {
+    return; // expired or not for this email: nothing to ask
+  }
+  const box = el("section", "wrap wait-ask");
+  const when = new Date(info.requestedAt).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+  const yes = button("Yes, sign in my computer", "btn btn-moss", async () => {
+    yes.disabled = true;
+    try {
+      await call("approve_wait", { wait });
+      box.replaceChildren(el("p", "notice ok", "Done. Your computer is signing in now. You can close this."));
+    } catch (failure) {
+      box.replaceChildren(el("p", "notice bad", failure.message));
+    }
+  });
+  const no = button("No, that wasn't me", "btn btn-ghost", () => {
+    box.replaceChildren(el("p", "notice ok", "Okay. Nothing happens on that computer."));
+  });
+  const actions = el("div", "actions");
+  actions.append(yes, no);
+  box.append(
+    el("h2", "", "Sign in on your computer too?"),
+    el("p", "", `Someone asked to see your sponsorships on a computer at ${when}. If that was you, check your computer shows this number:`),
+    el("p", "wait-code", info.code),
+    actions,
+    el("p", "small", "Only say yes if you asked on that computer yourself."),
+  );
+  document.body.insertBefore(box, $("content"));
+}
+
 // ---------- Sign in (no link yet, or an old one) ----------
 
 const TURNSTILE_SCRIPT = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
@@ -108,7 +211,8 @@ async function startTurnstile() {
   if (!TURNSTILE_SITE_KEY || demo) return;
   try {
     await new Promise((resolve, reject) => {
-      if (globalThis.turnstile) return resolve();
+      // The real bot check, not just something named "turnstile" (a box with that id shows up under the same name).
+      if (typeof globalThis.turnstile?.render === "function") return resolve();
       const script = el("script");
       script.src = TURNSTILE_SCRIPT;
       script.async = true;
@@ -117,7 +221,7 @@ async function startTurnstile() {
       document.head.append(script);
     });
     turnstileToken = "";
-    globalThis.turnstile.render("#turnstile", {
+    globalThis.turnstile.render("#gifts-turnstile", {
       sitekey: TURNSTILE_SITE_KEY,
       appearance: "interaction-only",
       callback: (value) => (turnstileToken = value),
@@ -140,13 +244,13 @@ function showSignIn(message = "") {
   const form = el("form");
   form.noValidate = true;
   const group = el("div", "field-group");
-  const label = el("label", "", "Your email");
+  const label = el("label", "", "The email you give with");
   label.htmlFor = "email";
   const input = el("input");
   Object.assign(input, { id: "email", type: "email", autocomplete: "email", required: true, placeholder: "you@email.com" });
   const error = el("p", "field-error");
   const bot = el("div", "turnstile");
-  bot.id = "turnstile";
+  bot.id = "gifts-turnstile";
   const send = el("button", "btn btn-primary btn-block", "Email me a link");
   send.type = "submit";
   group.append(label, input, error);
@@ -157,32 +261,55 @@ function showSignIn(message = "") {
     send.disabled = true;
     send.textContent = "Sending…";
     try {
-      await call("request_link", { email: input.value, turnstileToken: await waitForTurnstile() });
-      showLinkSent(input.value.trim());
+      const secret = newSecret();
+      const sent = await call("request_link", { email: input.value, turnstileToken: await waitForTurnstile(), waitSecret: secret });
+      showLinkSent(input.value.trim(), sent, secret);
     } catch (failure) {
       error.textContent = failure.message;
       send.disabled = false;
       send.textContent = "Email me a link";
-      if (globalThis.turnstile) globalThis.turnstile.reset("#turnstile");
+      if (typeof globalThis.turnstile?.reset === "function") globalThis.turnstile.reset("#gifts-turnstile");
     }
   });
-  panel.append(el("h1", "", "See your sponsorships"),
+  panel.append(el("h1", "", "Sign in to My sponsorships"),
     el("p", "lead", "Everyone you sponsor, their updates, your certificates and receipts. Enter the email you give with and we'll send you a secure link. No password needed."));
   if (message) panel.append(el("p", "notice warn", message));
   form.style.marginTop = "20px";
   panel.append(form);
+  // The one bridge across: owners sign in somewhere else.
+  const owner = el("p", "small", "Run a nonprofit? ");
+  const ownerLink = el("a", "", "Owner sign-in");
+  ownerLink.href = "signin.html";
+  owner.append(ownerLink, " is here.");
+  owner.style.marginTop = "16px";
+  panel.append(owner);
   show(panel);
   startTurnstile();
 }
 
-function showLinkSent(email) {
+function showLinkSent(email, sent = {}, secret = "") {
   const panel = el("section", "panel signin");
   panel.append(
     el("h1", "", "Check your email"),
     el("p", "lead", `If ${email} gives through Cover, a link to your sponsorships is on its way. It can take a minute, and it works for 60 days.`),
-    button("Use a different email", "linklike", () => showSignIn()),
   );
-  panel.lastChild.style.marginTop = "18px";
+  if (sent.wait && sent.code && secret) {
+    // Open the email anywhere: this page signs itself in once the link is opened and okayed.
+    rememberWait({ wait: sent.wait, secret });
+    const status = el("p", "small", "Waiting for you to open the link…");
+    panel.append(
+      el("p", "wait-note", "Opening it on your phone? It will ask you to check this number, then this page signs in by itself:"),
+      el("p", "wait-code", sent.code),
+      status,
+    );
+    waitForPhone(sent.wait, secret, status);
+  }
+  const other = button("Use a different email", "linklike", () => {
+    waitRun += 1;
+    showSignIn();
+  });
+  other.style.marginTop = "18px";
+  panel.append(other);
   show(panel);
 }
 
@@ -526,6 +653,7 @@ async function start() {
     // storage blocked: the link still works for this visit
   }
   const picked = pickToken(location.search, stored);
+  const waitFromLink = new URLSearchParams(location.search).get("w"); // a computer waiting for this link's okay
   token = picked.token;
   if (picked.fromLink) {
     try {
@@ -540,6 +668,7 @@ async function start() {
     data = await call("overview");
     drawGifts();
     if (!demo) track("my_sponsorships_viewed", { gifts: data.gifts.length });
+    if (waitFromLink && picked.fromLink && !demo) offerOtherComputer(waitFromLink);
   } catch (failure) {
     if (failure.status === 403) return showSignIn(failure.message);
     const panel = el("section", "panel signin");

@@ -8,7 +8,7 @@ import { track } from "./analytics.js";
 import { buttonText, dollars, frequency, frequencyNote, FREQUENCIES, GIFTS_READY, latestGiftDay, readAmount, todayIso } from "./checkout-logic.js";
 import { STRIPE_PUBLISHABLE_KEY, TURNSTILE_SITE_KEY } from "./config.js";
 import { coveredTotalCents, formatCents } from "./fees.js";
-import { startSponsorship } from "./live.js";
+import { startSponsorship } from "./live.js?v=20261128a";
 import { midSentence, validateSponsor } from "./sponsor.js";
 
 const $ = (id) => document.getElementById(id);

@@ -3,8 +3,8 @@
 // QR code and the short share link. Works for pages that aren't live yet when the owner is signed in.
 
 import { applyBrand, safeImageUrl } from "./brand.js";
-import { loadLiveOrg } from "./live.js";
-import { drawQr, shareLink } from "./share.js";
+import { loadLiveOrg } from "./live.js?v=20261128a";
+import { drawQr, shareLink } from "./share.js?v=20261128a";
 import { findItemBySlug, midSentence, money } from "./sponsor.js";
 
 const params = new URLSearchParams(location.search);

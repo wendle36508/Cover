@@ -103,6 +103,9 @@ export function orgFromRows(nonprofit, items, counts = [], coveredCents = 0, rec
     covered: Math.round(Number(coveredCents) / 100),
     headline: page.headline ?? `Sponsor ${nonprofit.name} for $${price} a month.`,
     lead: page.lead ?? `Your monthly gift keeps ${nonprofit.name} running.`,
+    // What the nonprofit wrote themselves (null when they didn't), for the new sponsor page's hero.
+    ownHeadline: typeof page.headline === "string" && page.headline.trim() ? page.headline.trim() : null,
+    ownLead: typeof page.lead === "string" && page.lead.trim() ? page.lead.trim() : null,
     trust: page.trust ?? "Cancel anytime.",
     recent,
     wall: wall.map((row) => row.display_name).filter((name) => typeof name === "string" && name.trim()),
@@ -131,6 +134,13 @@ export function orgFromRows(nonprofit, items, counts = [], coveredCents = 0, rec
 }
 
 /** The live page for a nonprofit, or null if it isn't in the database (or isn't live yet). */
+/** Does this nonprofit use the new sponsor page? One small request, so the old page can forward right away. */
+export async function usesNewPage(slug) {
+  if (!SLUG_PATTERN.test(slug ?? "")) return false;
+  const [row] = await get(`nonprofits?slug=eq.${slug}&select=new_page`);
+  return row?.new_page === true;
+}
+
 export async function loadLiveOrg(slug) {
   if (!SLUG_PATTERN.test(slug ?? "")) return null;
   const [nonprofit] = await get(
