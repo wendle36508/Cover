@@ -55,6 +55,32 @@ export const MANAGE_LINK_DAILY_CAP = 90;
 export function manageLinkFits(sentToday, cap = MANAGE_LINK_DAILY_CAP) {
   return Math.max(0, Number(sentToday) || 0) < cap;
 }
+
+/**
+ * Which waiting emails (adoption notes, Stripe alerts) go out now (Nov 28, 2026). Stripe alerts first:
+ * they're urgent, so they may use the room kept for sign-ins (up to the 90 shared cap). The rest go while
+ * today's sponsor budget lasts, in order; whatever doesn't fit waits for a later run.
+ * due: queued rows with a kind; sentWithoutLinks / sentWithLinks: sponsor emails sent today, without
+ * and with My sponsorships links.
+ */
+export function pickQueuedEmails(due, sentWithoutLinks, sentWithLinks, budget = SPONSOR_EMAIL_DAILY_BUDGET) {
+  const rows = due ?? [];
+  const sent = Math.max(0, Number(sentWithoutLinks) || 0);
+  const alerts = rows.filter((row) => row.kind === "stripe_alert");
+  const others = rows.filter((row) => row.kind !== "stripe_alert");
+  const pickedAlerts = alerts.slice(0, Math.max(0, MANAGE_LINK_DAILY_CAP - Math.max(0, Number(sentWithLinks) || 0)));
+  const otherRoom = sent === 0 ? others.length : Math.max(0, budget - sent - pickedAlerts.length);
+  return [...pickedAlerts, ...others.slice(0, otherRoom)];
+}
+
+// My sponsorships links also have their own cap (Nov 28, 2026), and don't count toward the 70 kept for
+// welcome emails and updates: 70 sponsor emails + 20 links + 10 staff sign-ins = Resend's 100 a day.
+export const MANAGE_LINK_OWN_DAILY_CAP = 20;
+
+/** Can one more My sponsorships link go out? Needs room in both its own cap and the shared one. */
+export function linkRoomLeft(allSentToday, linksSentToday) {
+  return manageLinkFits(allSentToday) && Math.max(0, Number(linksSentToday) || 0) < MANAGE_LINK_OWN_DAILY_CAP;
+}
 const PURPOSES = new Set(["stop", "pick", "cert"]); // cert: the photo certificate (never expires)
 
 const encoder = new TextEncoder();
@@ -704,11 +730,12 @@ export function dayLabel(isoDay) {
 
 /**
  * To the person who BOUGHT a gift sponsorship, right after paying: when it arrives and a preview.
- * details: { nonprofitName, giverName, recipientName, itemName, sendOn, today, message, certificateUrl, manageUrl }
+ * details: { nonprofitName, giverName, recipientName, itemName, sendOn, today, message, certificateUrl, manageUrl, interval }
  * sendOn and today are "YYYY-MM-DD" (Eastern). To change the day, they reply (no self-serve change yet).
+ * A one-time gift has nothing to manage afterwards, so it gets no "Manage my gift" line (Nov 28, 2026).
  */
 export function giftSetEmail(details) {
-  const { nonprofitName, giverName, recipientName, itemName, sendOn, today, message, certificateUrl: cert, manageUrl: manage } = details;
+  const { nonprofitName, giverName, recipientName, itemName, sendOn, today, message, certificateUrl: cert, manageUrl: manage, interval } = details;
   const arrivesToday = !sendOn || sendOn <= today;
   const when = arrivesToday ? "today" : `on ${dayLabel(sendOn)}`;
   const subject = `Your gift for ${recipientName} is set`;
@@ -716,7 +743,7 @@ export function giftSetEmail(details) {
     `Thank you. We'll email ${recipientName} ${when} with ${itemName}'s photo certificate${message ? " and your message" : ""}. From then on, they'll get the photos and news.`,
     arrivesToday ? "Here's a preview of the certificate they'll get." : `Here's a preview of the certificate. To change the day or your message before then, just reply to this email.`,
   ];
-  const footer = manageFooter(manage);
+  const footer = interval === "once" ? { text: "", html: "" } : manageFooter(manage);
   const text = [`Hi ${giverName},`, "", ...lines.flatMap((l) => [l, ""]), ...(message ? [`Your message: "${message}"`, ""] : []),
     `Certificate preview: ${cert}`, "", "With thanks,", `${nonprofitName}, via Cover`, ...(footer.text ? ["", "---", footer.text] : [])].join("\n");
   const html = afterSignupHtml({

@@ -1,7 +1,7 @@
 // hq.js - Cover HQ: live numbers for Cover admins. Refreshes every minute.
 // The database only answers admins (admin_overview), so this page shows nothing to anyone else.
 
-import { amountLabel, whenText } from "./dashboard-logic.js";
+import { amountLabel, whenText } from "./dashboard-logic.js?v=20261127a";
 import { dollars, einCheckText, eventLabel, healthItems, hqAlerts, hqTiles, sourceRow, syncIssueText, validateBenchmark } from "./hq-logic.js";
 import { SUPABASE_URL } from "./config.js";
 import { pageUrl, supabase } from "./supabase.js";
@@ -237,8 +237,15 @@ $("ein-form").addEventListener("submit", async (event) => {
   box.textContent = result.text;
 });
 
+let loadedOnce = false;
+
 async function load() {
   const { data, error } = await supabase.rpc("admin_overview");
+  if (error && loadedOnce && error.code !== "42501") {
+    // A wifi blip: keep the numbers on screen and say the refresh didn't work.
+    $("updated").textContent = "Couldn't refresh. Trying again in a minute.";
+    return;
+  }
   if (error) {
     $("hq").hidden = true;
     $("denied").hidden = false;
@@ -249,6 +256,7 @@ async function load() {
   }
   $("denied").hidden = true;
   $("hq").hidden = false;
+  loadedOnce = true;
   draw(data);
   await Promise.all([loadData(), loadHealth()]);
 }

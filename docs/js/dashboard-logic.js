@@ -193,11 +193,12 @@ export function countsByItem(sponsors) {
 }
 
 /** The toast after "Mark adopted": how many sponsors were told. */
-export function finishSummary(name, result) {
+export function finishSummary(name, result, adopted = false) {
   const moved = result?.moved ?? 0;
-  if (!moved) return `${name} marked finished.`;
+  const lead = adopted ? `${name} was adopted.` : `${name} marked finished.`; // animal rescues say "adopted"
+  if (!moved) return lead;
   const people = (n) => `${n} sponsor${n === 1 ? "" : "s"}`;
-  let text = `${name} marked finished.`;
+  let text = lead;
   if (result.emailsOn === false) text += ` Emails aren't switched on yet, so ${people(moved)} weren't told.`;
   else if (result.queued) text += ` Cover has sent a lot of email today, so ${people(result.queued)} get the news tomorrow morning.`;
   else if (result.emailed) text += ` ${people(result.emailed)} got the news and can pick a new buddy.`;
@@ -344,7 +345,10 @@ export function whenText(isoTime, now = new Date()) {
   const seconds = (now - new Date(isoTime)) / 1000;
   if (!(seconds >= 60)) return "Just now";
   if (seconds < 3600) return `${Math.floor(seconds / 60)} min ago`;
-  if (seconds < 86400) return `${Math.floor(seconds / 3600)} hours ago`;
+  if (seconds < 86400) {
+    const hours = Math.floor(seconds / 3600);
+    return `${hours} hour${hours === 1 ? "" : "s"} ago`;
+  }
   if (seconds < 172800) return "Yesterday";
   return new Date(isoTime).toLocaleDateString("en-US", { month: "short", day: "numeric" });
 }

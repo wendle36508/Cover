@@ -113,7 +113,7 @@ export function paymentsFeed(gifts, max = 24) {
 
 /** Dollars typed in the amount box, checked the same way Cover's server checks them. Returns cents or an error. */
 export function readDollars(value) {
-  const text = String(value ?? "").trim().replace(/^\$/, "");
+  const text = String(value ?? "").trim().replace(/^\$/, "").replace(/,/g, ""); // "1,000" is fine
   if (!/^\d{1,6}(\.\d{1,2})?$/.test(text)) return { error: "Type an amount in dollars, like 25." };
   const cents = Math.round(Number(text) * 100);
   if (cents < 500) return { error: "The smallest monthly gift is $5." };
@@ -121,7 +121,7 @@ export function readDollars(value) {
   return { cents };
 }
 
-/** Where the "My gifts" token comes from: the link (then hidden from the address bar) or this tab's memory. */
+/** Where the "My sponsorships" token comes from: the link (then hidden from the address bar) or this tab's memory. */
 export function pickToken(search, stored) {
   const fromLink = new URLSearchParams(search).get("t");
   return { token: fromLink || stored || "", fromLink: Boolean(fromLink) };

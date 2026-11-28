@@ -163,3 +163,18 @@ details.extras, .set-row.story, .set-row.qa { border-color: var(--line); }
 .item-card .actions .btn-primary { order: -1; }
 .item-card .actions .btn-ghost, .item-card .actions .btn-dark { background: none; border: 0; color: var(--moss); padding: 8px 4px; }
 .item-card .actions .btn-ghost:hover, .item-card .actions .btn-dark:hover { color: var(--deep); text-decoration: underline; }
+
+/* Review fixes (Nov 27, 2026) */
+/* The toast: as wide as its message (up to the screen), above the phone's bottom menu */
+.toast-msg { width: max-content; max-width: calc(100vw - 32px); text-align: center; line-height: 1.4; }
+@media (max-width: 860px) { .toast-msg { bottom: calc(80px + env(safe-area-inset-bottom)); } }
+/* Signed out: a bar across the top with a way back in */
+.signed-out-bar { position: sticky; top: 0; z-index: 40; background: #F3E3C3; color: #5C4310; padding: 12px 16px; font-size: 15px; text-align: center; border-bottom: 1px solid var(--line); }
+.signed-out-bar a { color: #5C4310; font-weight: 600; }
+/* Remove (only on ones nobody sponsored): quiet, so it isn't tapped by mistake */
+.item-card .remove-item { font-size: 13px; color: var(--ink-soft); margin-left: auto; align-self: center; }
+/* Photo buttons in the edit box */
+.photo-pick { margin-top: 8px; }
+.photo-pick.is-disabled { opacity: .5; pointer-events: none; }
+/* The chart's readout never runs off the side */
+.ic-tip { max-width: 100%; }

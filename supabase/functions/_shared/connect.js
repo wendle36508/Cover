@@ -71,6 +71,23 @@ export function isMissingAccount(httpStatus, errorBody) {
 }
 
 /**
+ * May this person open the payouts screens (bank account, payouts, refunds)? Only the nonprofit's owner,
+ * or a Cover admin (who sets pages up). Helpers can't (Nov 28, 2026).
+ */
+export function canManagePayouts(role, isCoverAdmin) {
+  return isCoverAdmin === true || role === "owner";
+}
+
+/**
+ * May Cover forget a Stripe account it can't find and make a new one? Only for a page that isn't live and
+ * has no sponsors. A live page's account is never dropped automatically: a wrong key on Cover's server
+ * makes every account look "gone", and replacing them would orphan real sponsorships.
+ */
+export function canReplaceAccount({ isLive, hasSponsors }) {
+  return isLive !== true && hasSponsors !== true;
+}
+
+/**
  * The same account, asked for the older way (Accounts v1): Stripe covers losses, fees are paid by the
  * nonprofit, Stripe collects the ID details, and the nonprofit gets the small Express dashboard.
  * Used only when Stripe refuses the newer way (see shouldUseV1Fallback).

@@ -162,22 +162,28 @@ async function submit(event) {
   $("co-amount-error").textContent = amount.error ?? "";
   const values = readForm();
   const checked = validateSponsor(values);
-  for (const [key, message] of Object.entries({ firstName: "", email: "", businessName: "", ...checked.errors })) {
+  for (const [key, message] of Object.entries({ firstName: "", email: "", businessName: "", lastInitial: "", ...checked.errors })) {
     const box = $(`co-e-${key}`);
     if (box) box.textContent = message;
   }
   let gift = null;
+  let giftError = "";
   if (state.forGift) {
     gift = { name: $("co-gift-name").value.trim(), email: $("co-gift-email").value.trim(), message: $("co-gift-message").value.trim(), sendOn: $("co-send-on").value };
-    $("co-e-gift").textContent = !gift.name || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(gift.email) ? "Add their name and email." : "";
+    giftError = !gift.name || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(gift.email) ? "Add their name and email." : "";
   }
-  if (amount.error || !checked.ok || $("co-e-gift").textContent) return;
-  await pay({ ...checked.values, amountCents: amount.cents, gift });
+  $("co-e-gift").textContent = giftError; // cleared when they switch back to "For me"
+  if (amount.error || !checked.ok || giftError) return;
+  // What the card is charged (with the fee if they chose to cover it), for the receipt line on the thank-you.
+  await pay({ ...checked.values, amountCents: amount.cents, chargedCents: chargedCents(), gift });
 }
 
 // ---------- paying (Stripe's secure card form, inside the pop-up) ----------
 
+let payRun = 0; // bumped whenever the payment step is left, so a slow request that comes back late is ignored
+
 function removeCardForm() {
+  payRun += 1;
   state.checkout?.destroy?.();
   state.checkout = null;
   $("co-pay-mount").replaceChildren();
@@ -190,6 +196,8 @@ function payError(message) {
 }
 
 async function pay(values) {
+  removeCardForm(); // anything left from an earlier try
+  const run = payRun;
   step("co-pay");
   $("co-pay-status").textContent = "Loading the secure payment form…";
   $("co-pay-status").classList.remove("error");
@@ -212,17 +220,21 @@ async function pay(values) {
       returnTo: "sponsor",
       turnstileToken: await takeTurnstileToken(),
     });
+    if (run !== payRun) return; // they went back or closed the pop-up while this loaded
     const stripe = globalThis.Stripe(STRIPE_PUBLISHABLE_KEY, { stripeAccount });
-    state.checkout = await stripe.createEmbeddedCheckoutPage({
+    const form = await stripe.createEmbeddedCheckoutPage({
       fetchClientSecret: () => Promise.resolve(clientSecret),
       onComplete: () => {
         removeCardForm();
         showThanks(values);
       },
     });
+    if (run !== payRun) return form.destroy?.();
+    state.checkout = form;
     $("co-pay-status").hidden = true;
     state.checkout.mount("#co-pay-mount");
   } catch (error) {
+    if (run !== payRun) return;
     payError(error instanceof Error ? error.message : "Something went wrong. Please try again.");
   }
 }
@@ -234,7 +246,7 @@ function showThanks(values) {
     ? String(state.org.thanks)
     : `Your gift helps ${state.item.name} and ${midSentence(state.org.everyone)}.`;
   $("co-thanks-sig").textContent = `— ${state.org.name}`;
-  const charged = values.amountCents;
+  const charged = values.chargedCents ?? values.amountCents;
   $("co-done-fine").textContent = state.interval === "once"
     ? `${state.org.name} will email your receipt for ${dollars(charged)} to ${values.email}.`
     : `${state.org.name} will email your receipt to ${values.email}. You can change or cancel anytime at covergiving.com/gifts.html.`;
@@ -273,5 +285,6 @@ export function setUpCheckout() {
     removeCardForm();
     step("co-form");
   });
+  $("checkout").addEventListener("close", removeCardForm); // Esc or the back gesture closes it too
   $("co-done-close").addEventListener("click", () => $("checkout").close());
 }

@@ -11,7 +11,7 @@ import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL, TURNSTILE_SITE_KEY } from "./co
 import {
   amountLabel, demoGifts, giftName, money, monthYear, paymentsFeed, pickToken, readDollars, shortDate, statusInfo, summaryLine, togetherLabel, TOKEN_KEY,
   updatesFeed,
-} from "./gifts-logic.js";
+} from "./gifts-logic.js?v=20261127a";
 import { itemSlug } from "./sponsor.js";
 
 const $ = (id) => document.getElementById(id);
@@ -150,8 +150,12 @@ async function waitForPhone(wait, secret, status) {
       } catch {
         // storage blocked: signed in for this visit
       }
-      data = await call("overview");
-      drawGifts();
+      try {
+        data = await call("overview");
+        drawGifts();
+      } catch (failure) {
+        status.textContent = `You're signed in, but the page didn't load: ${failure.message} Refresh to see your sponsorships.`;
+      }
       return;
     }
     if (result.status === "expired") break;
@@ -266,6 +270,7 @@ function showSignIn(message = "") {
       error.textContent = failure.message;
       send.disabled = false;
       send.textContent = "Email me a link";
+      turnstileToken = ""; // that pass was used up; wait for a fresh one
       if (typeof globalThis.turnstile?.reset === "function") globalThis.turnstile.reset("#gifts-turnstile");
     }
   });
@@ -376,6 +381,8 @@ function teamCard(gift) {
   words.append(el("h3", "", name), org, facts);
   if (gift.status === "past_due") words.append(el("p", "notice warn", "Your last gift didn't go through. Open Manage gift to update your card."));
   words.append(links);
+  const note = !gift.canChange ? notes.get(gift.id) : null; // like "Your gift is canceled", after the change
+  if (note) words.append(el("p", `notice ${note.tone}`, note.text));
   card.append(focusedPhoto(gift.following?.photoUrl, name, gift.following?.focus), words);
   return card;
 }
@@ -394,10 +401,17 @@ async function act(gift, action, extra, success) {
     await call(action, { sponsorId: gift.id, ...extra });
     open.delete(gift.id);
     if (success) notes.set(gift.id, { tone: "ok", text: success });
-    if (!demo) data = await call("overview");
   } catch (failure) {
     if (failure.status === 403) return showSignIn(failure.message);
     notes.set(gift.id, { tone: "bad", text: failure.message });
+    return drawGifts();
+  }
+  try {
+    if (!demo) data = await call("overview");
+  } catch (failure) {
+    if (failure.status === 403) return showSignIn(failure.message);
+    const done = notes.get(gift.id)?.text ?? "Done.";
+    notes.set(gift.id, { tone: "ok", text: `${done} Refresh the page to see the latest.` });
   }
   drawGifts();
 }

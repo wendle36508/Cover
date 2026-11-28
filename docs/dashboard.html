@@ -6,10 +6,10 @@
 <title>Dashboard | Cover</title>
 <link rel="icon" href="brand/icon-32.png" type="image/png" sizes="32x32"><link rel="apple-touch-icon" href="brand/icon-180.png">
 <link rel="stylesheet" href="css/cover.css">
-<link rel="stylesheet" href="css/dashboard.css">
+<link rel="stylesheet" href="css/dashboard.css?v=20261127a">
 <!-- The new look (approved by Tanner, Nov 25, 2026): Cover's cream and moss, on top of the layout above. -->
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,600&family=Fraunces:ital,opsz,wght,SOFT@1,144,460,100&family=Space+Grotesk:wght@700&display=swap">
-<link rel="stylesheet" href="css/dashboard-look.css?v=20261125e">
+<link rel="stylesheet" href="css/dashboard-look.css?v=20261127a">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@700&display=swap">
 <!-- Stripe's embedded screens (sign-up, payments, payouts) must load from Stripe's own site. -->
 <script src="https://connect-js.stripe.com/v1.0/connect.js" async></script>
@@ -207,9 +207,9 @@
           <div class="field-group"><label for="p-goal">Monthly goal ($)</label><input id="p-goal" name="goal" type="number" min="1" step="1"><div class="field-error" id="pe-goal"></div></div>
         </div>
         </div>
-        <div class="panel sponsor-settings" style="margin-bottom:22px">
-          <h2>Your new sponsor page</h2>
-          <p class="look-hint" style="margin:-8px 0 14px">For the new page layout. It starts filled in for your kind of nonprofit; change anything. Empty boxes are left off the page.</p>
+        <div class="panel sponsor-settings" id="sponsor-settings-panel" style="margin-bottom:22px">
+          <h2>More on your page</h2>
+          <p class="look-hint" style="margin:-8px 0 14px">Numbers, stories and questions for your sponsor page. It starts filled in for your kind of nonprofit, so change anything you like. Empty boxes are left off the page.</p>
           <div class="form-grid">
             <div class="field-group"><label for="p-template">Kind of nonprofit</label><select id="p-template" name="template"></select><div class="hint">Sets the starting wording below.</div></div>
             <div class="field-group"><label class="toggle" style="margin-top:28px"><input type="checkbox" id="p-first-person" name="firstPerson"> <span id="p-first-person-label">Profiles speak for themselves ("Hi, I'm Burt")</span></label></div>
@@ -254,9 +254,9 @@
         <h2>People who run this page</h2>
         <div class="table-wrap"><table id="team"></table></div>
         <form id="invite-form" novalidate style="margin-top:16px">
-          <div class="field-group"><label for="inv-email">Invite someone by email</label><input id="inv-email" name="email" type="email" maxlength="254"><div class="hint">They sign in with this email and get access. Owners set up payouts.</div><div class="field-error" id="inv-error"></div></div>
-          <div class="field-group"><label for="inv-role">Role</label><select id="inv-role" name="role"><option value="owner">Owner</option><option value="admin">Helper</option></select></div>
-          <button class="btn btn-dark" type="submit">Send invite</button>
+          <div class="field-group"><label for="inv-email">Invite someone by email</label><input id="inv-email" name="email" type="email" maxlength="254"><div class="hint">They sign in with this email to get access. Nothing is emailed: you send them the message we copy for you.</div><div class="field-error" id="inv-error"></div></div>
+          <div class="field-group"><label for="inv-role">Role</label><select id="inv-role" name="role"><option value="admin" selected>Helper</option><option value="owner">Owner</option></select><div class="hint">Helpers add photos and post updates. Owners also manage payouts.</div></div>
+          <button class="btn btn-dark" type="submit">Save and copy invite</button>
         </form>
         <div class="invite-message" id="invite-message" hidden>
           <p><strong>Invite saved.</strong> Send them this message (copied for you):</p>
@@ -298,21 +298,23 @@
     <div class="field-group">
       <label for="i-photo">Photo</label>
       <div class="crop-wrap" id="crop-wrap" hidden>
-        <div class="crop-full"><img id="crop-full-img" alt="The whole photo. Click the face to center the card on it."><span class="crop-dot" id="crop-dot"></span></div>
+        <div class="crop-full"><img id="crop-full-img" alt="The whole photo. Tap the face to center the card on it."><span class="crop-dot" id="crop-dot"></span></div>
         <div class="crop-card"><img id="i-photo-preview" alt=""><span>Card preview</span></div>
       </div>
-      <div class="hint" id="crop-hint" hidden>Click the face in the photo. The card on the right shows how it will look.</div>
-      <input id="i-photo" name="photo" type="file" accept="image/*">
+      <div class="hint" id="crop-hint" hidden>Tap the face in the photo. The card beside it shows how it will look.</div>
+      <label class="btn btn-ghost photo-pick" for="i-photo" id="i-photo-pick">Choose photo</label>
+      <input id="i-photo" name="photo" type="file" accept="image/*" hidden>
       <div class="hint">Any photo from your phone. Cover shrinks it and turns it upright.</div>
       <div class="field-error" id="ie-photo"></div>
     </div>
     <div class="field-group"><label for="i-badge">Short tag (optional)</label><input id="i-badge" name="badge" maxlength="40"><div class="hint">Like "Waiting 94 days" or "Ages 5-8"</div><div class="field-error" id="ie-badge"></div></div>
     <div class="field-group"><label for="i-note">One line about them</label><textarea id="i-note" name="note" maxlength="200"></textarea><div class="field-error" id="ie-note"></div></div>
-    <div class="field-group"><label for="i-story">Longer story (optional)</label><textarea id="i-story" name="story" maxlength="1200" rows="5"></textarea><div class="hint">Shown on their own page when someone clicks their card. Leave a blank line between paragraphs. <span id="i-story-count">0</span> / 1200</div><div class="field-error" id="ie-story"></div></div>
+    <div class="field-group"><label for="i-story">Longer story (optional)</label><textarea id="i-story" name="story" maxlength="1200" rows="5"></textarea><div class="hint">Shown on their own page when someone taps their card. Leave a blank line between paragraphs. <span id="i-story-count">0</span> / 1200</div><div class="field-error" id="ie-story"></div></div>
     <div class="field-group">
       <label for="i-more">More photos (optional)</label>
       <div class="more-photos" id="more-photos"></div>
-      <input id="i-more" type="file" accept="image/*" multiple>
+      <label class="btn btn-ghost photo-pick" for="i-more" id="i-more-pick">Add photos</label>
+      <input id="i-more" type="file" accept="image/*" multiple hidden>
       <div class="hint">Up to 6. They show under the main photo on their own page.</div>
       <div class="field-error" id="ie-more"></div>
     </div>
@@ -380,6 +382,6 @@
 </dialog>
 
 <div class="toast-msg" id="toast-msg" role="status" hidden></div>
-<script type="module" src="js/dashboard.js?v=20261125e"></script>
+<script type="module" src="js/dashboard.js?v=20261127a"></script>
 </body>
 </html>

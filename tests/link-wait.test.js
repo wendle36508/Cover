@@ -135,5 +135,5 @@ test("the page: shows the number, checks every few seconds, asks the phone befor
   assert.match(js, /"No, that wasn't me"/);
   assert.match(js, /if \(waitFromLink && picked\.fromLink && !demo\) offerOtherComputer\(waitFromLink\);/);
   assert.ok(js.indexOf('get("w")') < js.indexOf("history.replaceState"), "reads the w before the address is cleaned up");
-  assert.match(read("../docs/gifts.html"), /js\/gifts\.js\?v=20261125g/);
+  assert.match(read("../docs/gifts.html"), /js\/gifts\.js\?v=20261127a/);
 });

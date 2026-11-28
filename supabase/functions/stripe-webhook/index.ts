@@ -3,7 +3,9 @@
 // Stripe account itself changes (account.updated): its page turns on or off to match, and if Stripe
 // needs something, the owner and Cover get one plain-English email (Nov 25, 2026).
 // Every message's signature is checked with the webhook secret before anything is trusted.
-// Each event is logged once (Stripe can resend), then sponsor statuses are updated.
+// Each event is logged once (Stripe can resend), then sponsor statuses are updated. An event only counts
+// as handled once processed_at is set (Nov 28, 2026), so if this function stops halfway, Stripe's retry
+// does the work instead of being skipped as a repeat.
 
 import Stripe from "npm:stripe@23";
 import { adminDatabase, json, requireSetting, stripeClient } from "../_shared/clients.ts";
@@ -45,19 +47,35 @@ async function accountUpdated(db: Db, event: Stripe.Event) {
   }
   const { data: known } = await db.from("stripe_alerts").select("key").eq("nonprofit_id", nonprofit.id).maybeSingle();
   if (known?.key === health.key) return; // already told them about exactly this
-  const { error: alertError } = await db.from("stripe_alerts")
-    .upsert({ nonprofit_id: nonprofit.id, key: health.key, message: health.problem, raised_at: new Date().toISOString() });
-  if (alertError) throw alertError;
   const email = stripeAlertEmail({ nonprofitName: nonprofit.name, problem: health.problem, dashboardUrl: `${SITE_URL}/dashboard.html#${health.live ? "payments" : "connect"}` });
   const rows = (await alertRecipients(db, nonprofit.id)).map((to) => ({
     nonprofit_id: nonprofit.id, kind: "stripe_alert", to_email: to, from_line: fromLine("Cover"), subject: email.subject,
     html: email.html, text_body: email.text, stop_url: "", send_after: new Date().toISOString(),
   }));
-  // Sent by the 15-minute email job, inside the same daily email budget as everything else.
+  // Sent by the 15-minute email job. Queued BEFORE the alert is remembered: if queueing fails, Stripe's
+  // retry tries again (remembering first would make the retry think everyone was already told).
   if (rows.length) {
     const { error: queueError } = await db.from("queued_emails").insert(rows);
     if (queueError) throw queueError;
   }
+  const { error: alertError } = await db.from("stripe_alerts")
+    .upsert({ nonprofit_id: nonprofit.id, key: health.key, message: health.problem, raised_at: new Date().toISOString() });
+  if (alertError) throw alertError;
+}
+
+type Change = ReturnType<typeof changesForEvent>["changes"][number];
+
+/** Apply one sponsor change, with its guards (only if pending / in a status / not canceled). */
+async function applyChange(db: Db, change: Change) {
+  let query = db.from("sponsors").update(change.set);
+  if (change.by === "session") query = query.eq("stripe_checkout_session_id", change.id);
+  else if (change.by === "sponsor") query = query.eq("id", change.id);
+  else query = query.eq("stripe_subscription_id", change.id);
+  if (change.onlyIfPending) query = query.eq("status", "pending");
+  if (change.onlyIfStatus) query = query.eq("status", change.onlyIfStatus);
+  if (change.notIfCanceled) query = query.neq("status", "canceled");
+  const { error } = await query;
+  if (error) throw error;
 }
 
 Deno.serve(async (request) => {
@@ -84,36 +102,33 @@ Deno.serve(async (request) => {
   const db = adminDatabase();
   const { changes, needsReview } = changesForEvent(event);
 
-  // Log the event once. A repeat of an event we've already handled is acknowledged and skipped.
+  // Log the event once. A repeat counts as done only if the first try finished (processed_at is set).
   const { error: logError } = await db
     .from("stripe_events")
     .insert({ id: event.id, type: event.type, account: event.account ?? null, needs_review: needsReview });
   if (logError) {
-    if (logError.code === "23505") return json({ received: true, duplicate: true }, 200);
-    console.error("Couldn't log webhook event", logError);
-    return json({ error: "Try again." }, 500); // Stripe retries on errors
-  }
-
-  if (event.type === "account.updated") {
-    try {
-      await accountUpdated(db, event);
-    } catch (failure) {
-      console.error("Couldn't handle account update", event.id, failure);
-      await db.from("stripe_events").delete().eq("id", event.id); // so Stripe's retry gets processed
+    if (logError.code !== "23505") {
+      console.error("Couldn't log webhook event", logError);
+      return json({ error: "Try again." }, 500); // Stripe retries on errors
+    }
+    const { data: seen, error: seenError } = await db.from("stripe_events").select("processed_at").eq("id", event.id).maybeSingle();
+    if (seenError) {
+      console.error("Couldn't check a repeated webhook event", seenError);
       return json({ error: "Try again." }, 500);
     }
+    if (seen?.processed_at) return json({ received: true, duplicate: true }, 200);
+    // Logged before but never finished: do the work now.
   }
 
-  for (const change of changes) {
-    let query = db.from("sponsors").update(change.set);
-    query = change.by === "session" ? query.eq("stripe_checkout_session_id", change.id) : query.eq("stripe_subscription_id", change.id);
-    if (change.onlyIfPending) query = query.eq("status", "pending");
-    const { error } = await query;
-    if (error) {
-      console.error("Couldn't update sponsor for event", event.id, error);
-      await db.from("stripe_events").delete().eq("id", event.id); // so Stripe's retry gets processed
-      return json({ error: "Try again." }, 500);
-    }
+  try {
+    if (event.type === "account.updated") await accountUpdated(db, event);
+    for (const change of changes) await applyChange(db, change);
+  } catch (failure) {
+    console.error("Couldn't handle webhook event", event.id, event.type, failure);
+    return json({ error: "Try again." }, 500); // processed_at stays empty, so Stripe's retry is handled
   }
+
+  const { error: doneError } = await db.from("stripe_events").update({ processed_at: new Date().toISOString() }).eq("id", event.id);
+  if (doneError) console.error("Couldn't mark webhook event handled", event.id, doneError); // the work is done; a retry just repeats it
   return json({ received: true }, 200);
 });

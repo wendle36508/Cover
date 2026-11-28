@@ -7,31 +7,37 @@
 <title>Cover HQ</title>
 <link rel="icon" href="brand/icon-32.png" type="image/png" sizes="32x32"><link rel="apple-touch-icon" href="brand/icon-180.png">
 <link rel="stylesheet" href="css/cover.css">
-<link rel="stylesheet" href="css/dashboard.css">
+<link rel="stylesheet" href="css/dashboard.css?v=20261127a">
+<!-- Cover's new look (Nov 26, 2026), the same layer as the owner dashboard: cream and moss, thin lines, square edges. -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,600&family=Fraunces:ital,opsz,wght,SOFT@1,144,460,100&family=Space+Grotesk:wght@700&display=swap">
+<link rel="stylesheet" href="css/dashboard-look.css?v=20261127a">
 <style>
   .hq { max-width: 1240px; margin: 0 auto; padding: 28px 24px 60px; }
   .hq-top { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 26px; flex-wrap: wrap; }
-  .hq-top h1 { font-size: 30px; letter-spacing: -.03em; display: flex; align-items: center; gap: 12px; }
-  .hq-top h1 img { height: 26px; }
+  .hq-top h1 { font-size: 30px; display: flex; align-items: baseline; gap: 12px; }
+  .hq-top h1 img { height: 26px; align-self: center; }
+  .hq-top h1 .accent { font-size: 30px; }
   .hq-top .meta { color: var(--muted); font-size: 14px; display: flex; gap: 10px; align-items: center; }
   .health { display: flex; flex-wrap: wrap; gap: 8px; margin: -8px 0 20px; }
-  .health span { background: #fff; border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; font-size: 13px; color: var(--body); display: inline-flex; gap: 6px; align-items: center; }
-  .health span::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--green); }
-  .health span.warn::before { background: #E0A526; }
-  .health span.bad::before { background: #D2462E; }
+  .health span { background: var(--paper); border: 1px solid var(--line); padding: 6px 12px; font-size: 13px; color: var(--body); display: inline-flex; gap: 6px; align-items: center; }
+  .health span::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--moss); }
+  .health span.warn::before { background: #B7862A; }
+  .health span.bad::before { background: #A8432B; }
   .health b { color: var(--ink); font-weight: 650; }
   .issues li { display: flex; gap: 10px; align-items: center; justify-content: space-between; }
-  .hq-tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 22px; }
-  .hq-tile { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; }
-  .hq-tile span { font-size: 13px; color: var(--muted); }
-  .hq-tile b { display: block; font-size: 30px; letter-spacing: -.03em; margin-top: 2px; }
-  .hq-tile.warn b { color: #9A6B12; }
+  .hq-tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; margin-bottom: 24px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  .hq-tile { padding: 16px; border-left: 1px solid var(--line); }
+  .hq-tile:nth-child(4n+1) { border-left: 0; padding-left: 0; }
+  .hq-tile:nth-child(n+5) { border-top: 1px solid var(--line); }
+  .hq-tile span { font-size: 13px; color: var(--ink-soft); }
+  .hq-tile b { display: block; font-family: "Space Grotesk", sans-serif; font-size: 30px; letter-spacing: -0.018em; margin-top: 2px; }
+  .hq-tile.warn b { color: #8A5E12; }
   .hq-grid { display: grid; grid-template-columns: 1.5fr 1fr; gap: 22px; }
   .alerts { list-style: none; display: grid; gap: 8px; }
-  .alerts li { padding: 12px 14px; border-radius: 10px; font-size: 14px; }
-  .alerts .bad { background: #FFF1EE; color: #8A2A18; }
-  .alerts .warn { background: #FFF8EC; color: #6E5214; }
-  .alerts .ok { background: var(--mint); color: var(--green-dark); }
+  .alerts li { padding: 12px 16px; font-size: 14px; }
+  .alerts .bad { background: #F6DED6; color: #7A2A18; }
+  .alerts .warn { background: #F3E3C3; color: #5C4310; }
+  .alerts .ok { background: var(--sage); color: var(--deep); }
   .yes { color: var(--green-dark); font-weight: 650; }
   .no { color: var(--muted); }
   .linklike { font: inherit; font-size: 13px; color: var(--muted); background: none; border: 0; padding: 0; text-decoration: underline; cursor: pointer; }
@@ -43,22 +49,31 @@
   .tone-warn { color: #9A6B12; font-weight: 650; }
   .tone-bad { color: #8A2A18; font-weight: 650; }
   .ein-form { display: flex; gap: 8px; }
-  .ein-form input { flex: 1; font: inherit; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
-  .ein-result { margin-top: 12px; font-size: 14px; padding: 12px 14px; border-radius: 10px; background: var(--soft); }
+  .ein-form input { flex: 1; font: inherit; border: 1px solid var(--line); background: var(--paper); padding: 10px 12px; }
+  .ein-form input:focus { outline: 2px solid var(--moss); outline-offset: 0; }
+  .ein-result { margin-top: 12px; font-size: 14px; padding: 12px 16px; background: var(--paper); border: 1px solid var(--line); }
   .bench td small { display: block; color: var(--muted); font-size: 12px; }
   .bench a { color: var(--green-dark); text-decoration: underline; }
-  .mini-btn { font: inherit; font-size: 13px; font-weight: 650; color: var(--green-dark); background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 4px 10px; cursor: pointer; }
+  .mini-btn { font: inherit; font-size: 13px; font-weight: 600; color: var(--moss); background: var(--paper); border: 1px solid var(--line); padding: 4px 10px; cursor: pointer; }
+  .mini-btn:hover { border-color: var(--moss); }
+  /* Square edges and flat surfaces, like the dashboard */
+  .hq *, .denied *, dialog, dialog * { border-radius: 0 !important; box-shadow: none !important; }
+  .health span::before { border-radius: 50% !important; }
   @media (max-width: 900px) { .data-grid { grid-template-columns: 1fr; } }
-  @media (max-width: 900px) { .hq-tiles { grid-template-columns: repeat(2, 1fr); } .hq-grid { grid-template-columns: 1fr; } }
+  @media (max-width: 900px) {
+    .hq-tiles { grid-template-columns: repeat(2, 1fr); } .hq-grid { grid-template-columns: 1fr; }
+    .hq-tile, .hq-tile:nth-child(4n+1) { border-left: 1px solid var(--line); padding-left: 16px; border-top: 0; }
+    .hq-tile:nth-child(odd) { border-left: 0; padding-left: 0; } .hq-tile:nth-child(n+3) { border-top: 1px solid var(--line); }
+  }
 </style>
 </head>
 <body style="background:var(--soft)">
 <div class="loading" id="loading">Loading Cover HQ…</div>
-<div class="denied" id="denied" hidden><h1>Cover HQ is for Cover admins</h1><p class="lead" style="margin-top:10px" id="denied-text"></p><a class="btn btn-primary" href="signin.html" style="margin-top:18px">Sign in</a></div>
+<div class="denied" id="denied" hidden><h1>Cover HQ is for Cover admins</h1><p class="lead" style="margin-top:10px" id="denied-text"></p><a class="btn btn-primary" href="signin.html" style="margin-top:24px">Sign in</a></div>
 
 <main class="hq" id="hq" hidden>
   <div class="hq-top">
-    <h1><img src="brand/logo.png" alt="Cover">HQ</h1>
+    <h1><img src="brand/logo.png" alt="Cover"><span class="accent">HQ</span></h1>
     <div class="meta"><span id="updated"></span><button class="btn btn-ghost" type="button" id="refresh">Refresh</button><a class="btn btn-dark" href="dashboard.html">Dashboard</a></div>
   </div>
 
@@ -112,6 +127,6 @@
   </form>
 </dialog>
 
-<script type="module" src="js/hq.js"></script>
+<script type="module" src="js/hq.js?v=20261127a"></script>
 </body>
 </html>

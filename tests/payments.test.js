@@ -127,7 +127,8 @@ test("a paid checkout makes the sponsor active and saves the Stripe ids", () => 
   const { changes, needsReview } = changesForEvent(event("checkout.session.completed", {
     id: "cs_1", payment_status: "paid", customer: "cus_1", subscription: "sub_1",
   }));
-  assert.deepEqual(changes, [{ by: "session", id: "cs_1", set: { status: "active", stripe_customer_id: "cus_1", stripe_subscription_id: "sub_1" } }]);
+  // notIfCanceled: a late "paid" never brings back a sponsorship that was canceled meanwhile (Nov 28, 2026).
+  assert.deepEqual(changes, [{ by: "session", id: "cs_1", set: { status: "active", stripe_customer_id: "cus_1", stripe_subscription_id: "sub_1" }, notIfCanceled: true }]);
   assert.equal(needsReview, false);
 });
 
@@ -156,8 +157,8 @@ test("subscription changes map to sponsor statuses", () => {
 test("failed and paid invoices update the sponsor, in old and new Stripe shapes", () => {
   const newShape = { parent: { subscription_details: { subscription: "sub_new" } } };
   const oldShape = { subscription: "sub_old" };
-  assert.deepEqual(changesForEvent(event("invoice.payment_failed", newShape)).changes, [{ by: "subscription", id: "sub_new", set: { status: "past_due" } }]);
-  assert.deepEqual(changesForEvent(event("invoice.paid", oldShape)).changes, [{ by: "subscription", id: "sub_old", set: { status: "active" } }]);
+  assert.deepEqual(changesForEvent(event("invoice.payment_failed", newShape)).changes, [{ by: "subscription", id: "sub_new", set: { status: "past_due" }, notIfCanceled: true }]);
+  assert.deepEqual(changesForEvent(event("invoice.paid", oldShape)).changes, [{ by: "subscription", id: "sub_old", set: { status: "active" }, notIfCanceled: true }]);
   assert.deepEqual(changesForEvent(event("invoice.payment_failed", {})).changes, []);
 });
 

@@ -6,10 +6,11 @@
 // Until the new checkout (phase 3), the Sponsor buttons open the current checkout on give.html.
 
 import { applyBrand, applyTheme, safeImageUrl } from "./brand.js?v=20261125b";
-import { openCheckout, setUpCheckout, showReturnThanks } from "./checkout.js";
+import { openCheckout, setUpCheckout, showReturnThanks } from "./checkout.js?v=20261127a";
 import { loadLiveOrg } from "./live.js?v=20261125b";
 import { shareLink } from "./share.js";
-import { browseList, factChips, filterOptions, heroWords, profileHeading, profileLabels, readView, shortIntro, SORTS, viewLink } from "./sponsor-page-logic.js?v=20261125b";
+import { browseList, factChips, filterOptions, heroWords, profileHeading, profileLabels, readView, sampleOrg, shortIntro, SORTS, viewLink } from "./sponsor-page-logic.js?v=20261126a";
+import { ORGS } from "./orgs.js";
 import { midSentence, storyParagraphs } from "./sponsor.js";
 import { faqList, pageSettings, receiveList } from "./templates.js";
 
@@ -44,10 +45,45 @@ function photoOf(item) {
 function sponsorButton(item, className) {
   const b = el("button", className, `Sponsor ${item.name}`);
   b.type = "button";
-  b.addEventListener("click", () => openCheckout(org, item));
+  b.addEventListener("click", () => (org.sample ? showSampleNote(item) : openCheckout(org, item)));
   return b;
 }
 
+// ---------- sample pages (made-up nonprofits from orgs.js) ----------
+
+const START_PAGE = "nonprofits.html";
+
+/** The strip across the top of a sample page, so nobody mistakes it for a real nonprofit. */
+function sampleBanner() {
+  const strip = el("div", "sp-sample");
+  const inner = el("div", "container");
+  const start = link("", "Make your own free page", START_PAGE);
+  inner.append(el("span", "", "Sample page. This nonprofit is made up, so nothing here is charged. "), start);
+  strip.append(inner);
+  return strip;
+}
+
+/** What a Sponsor button does on a sample page: explain, instead of opening checkout. */
+function showSampleNote(item) {
+  let box = $("sample-note");
+  if (!box) {
+    box = el("dialog", "sp-sample-note");
+    box.id = "sample-note";
+    document.body.append(box);
+  }
+  const close = el("button", "btn btn-line", "Keep looking");
+  close.type = "button";
+  close.addEventListener("click", () => box.close());
+  const start = link("btn btn-moss", "Make your own free page", START_PAGE);
+  const actions = el("div", "sp-sample-actions");
+  actions.append(start, close);
+  box.replaceChildren(
+    el("h2", "", `This is where sponsors would pick ${item.name}.`),
+    el("p", "", `${org.name} is a made-up nonprofit, so there's no checkout here. On a real page, this opens a short form and the gift goes straight to the nonprofit.`),
+    actions,
+  );
+  box.showModal();
+}
 
 function section(className, ...children) {
   const s = el("section", `sp-section ${className ?? ""}`.trim());
@@ -466,6 +502,70 @@ function drawProfile(item) {
   $("main").replaceChildren(wrap);
 }
 
+// ---------- moving around without reloading ----------
+
+const THEME_KEY = "cover-theme:"; // + slug: this nonprofit's colors, so the next visit starts in them
+
+/** Remember the colors now on the page for this nonprofit (or forget them when it has none). */
+function saveTheme() {
+  try {
+    const colors = {};
+    for (const name of document.body.style) if (name.startsWith("--")) colors[name] = document.body.style.getPropertyValue(name).trim();
+    if (Object.keys(colors).length) localStorage.setItem(THEME_KEY + org.slug, JSON.stringify(colors));
+    else localStorage.removeItem(THEME_KEY + org.slug);
+  } catch {
+    // storage blocked: the page still works, it just waits for its colors next time
+  }
+}
+
+/** Show the page (it starts hidden so no half-drawn page or Cover colors flash). */
+function reveal() {
+  document.body.classList.remove("sp-wait");
+}
+
+/** Draw whichever page the address asks for: home, the list, or one profile. */
+function render() {
+  const view = readView(location.search, org.items);
+  drawChrome(view.page);
+  if (view.page === "profile") drawProfile(view.item);
+  else if (view.page === "browse") drawBrowse();
+  else drawHome();
+}
+
+/** A link to another page of this same nonprofit's site, or null. */
+function ownPageLink(event) {
+  if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return null;
+  const a = event.target.closest?.("a[href]");
+  if (!a || a.target === "_blank" || a.hasAttribute("download")) return null;
+  const url = new URL(a.href, location.href);
+  if (url.origin !== location.origin || !url.pathname.endsWith("/sponsor.html")) return null;
+  return (url.searchParams.get("org") ?? "").toLowerCase() === org.slug ? url : null;
+}
+
+/** After drawing: go to the section the link names, or the top; move focus for screen readers. */
+function land(hash) {
+  const target = hash ? document.getElementById(decodeURIComponent(hash.slice(1))) : null;
+  if (target) target.scrollIntoView();
+  else window.scrollTo({ top: 0, behavior: "instant" }); // a new page starts at its top, no scrolling past it
+  $("main").focus({ preventScroll: true });
+}
+
+function followOwnLinks() {
+  document.addEventListener("click", (event) => {
+    const url = ownPageLink(event);
+    if (!url) return;
+    if (url.search === location.search && url.hash) return; // same page, just a section: the browser scrolls
+    event.preventDefault();
+    history.pushState(null, "", url.href);
+    render();
+    land(url.hash);
+  });
+  window.addEventListener("popstate", () => {
+    render();
+    land(location.hash);
+  });
+}
+
 // ---------- start ----------
 
 async function start() {
@@ -474,18 +574,20 @@ async function start() {
   } catch {
     org = null;
   }
+  org ??= sampleOrg(String(params.get("org") ?? "").toLowerCase(), ORGS); // the "See a sample page" links
   if (!org) {
     $("main").replaceChildren(el("p", "sp-problem", "We couldn't find that page. Check the link, or open it from the nonprofit's dashboard while signed in."));
+    reveal();
     return;
   }
   settings = pageSettings(org);
   setUpCheckout();
-  const view = readView(location.search, org.items);
-  drawChrome(view.page);
-  if (view.page === "profile") drawProfile(view.item);
-  else if (view.page === "browse") drawBrowse();
-  else drawHome();
-  if (location.hash) document.querySelector(location.hash)?.scrollIntoView();
+  if (org.sample) document.body.insertBefore(sampleBanner(), document.body.firstChild);
+  render();
+  saveTheme();
+  reveal();
+  followOwnLinks();
+  if (location.hash) document.getElementById(decodeURIComponent(location.hash.slice(1)))?.scrollIntoView();
   if (params.has("session_id")) showReturnThanks(org); // back from a bank app or similar
 }
 

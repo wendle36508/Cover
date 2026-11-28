@@ -138,10 +138,19 @@ export function invoiceSubscriptionId(invoice) {
 
 const REVIEW_EVENTS = new Set(["charge.dispute.created", "charge.refunded", "radar.early_fraud_warning.created"]);
 
+/** The Cover sponsorship a Stripe charge belongs to (one-time gifts carry it), or null. */
+export function chargeSponsorId(charge) {
+  const id = charge?.metadata?.cover_sponsor_id;
+  return typeof id === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id) ? id : null;
+}
+
 /**
  * What to do with one verified Stripe event. Returns a list of changes for the server to apply:
- *   { by: "session" | "subscription", id, set: { ...columns } }
- * plus needsReview for events a person should look at. Unknown events change nothing.
+ *   { by: "session" | "subscription" | "sponsor", id, set: { ...columns } }
+ * with optional guards: onlyIfPending (only a pending row changes), onlyIfStatus (only a row in that
+ * status changes) and notIfCanceled (a canceled sponsorship is never brought back: Stripe doesn't promise
+ * to deliver events in order, so a late "paid" must not undo a cancel).
+ * Plus needsReview for events a person should look at. Unknown events change nothing.
  */
 export function changesForEvent(event) {
   const object = event?.data?.object ?? {};
@@ -168,6 +177,7 @@ export function changesForEvent(event) {
             stripe_customer_id: typeof object.customer === "string" ? object.customer : object.customer?.id ?? null,
             stripe_subscription_id: typeof object.subscription === "string" ? object.subscription : object.subscription?.id ?? null,
           },
+          notIfCanceled: true,
         });
       }
       break;
@@ -181,16 +191,27 @@ export function changesForEvent(event) {
         by: "subscription",
         id: object.id,
         set: { status: event.type === "customer.subscription.deleted" ? "canceled" : statusForSubscription(object.status) },
+        // A canceled Stripe subscription never comes back, so an older "updated" arriving late can't revive it.
+        notIfCanceled: event.type === "customer.subscription.updated",
       });
       break;
     case "invoice.payment_failed": {
       const subscriptionId = invoiceSubscriptionId(object);
-      if (subscriptionId) changes.push({ by: "subscription", id: subscriptionId, set: { status: "past_due" } });
+      if (subscriptionId) changes.push({ by: "subscription", id: subscriptionId, set: { status: "past_due" }, notIfCanceled: true });
       break;
     }
     case "invoice.paid": {
       const subscriptionId = invoiceSubscriptionId(object);
-      if (subscriptionId) changes.push({ by: "subscription", id: subscriptionId, set: { status: "active" } });
+      if (subscriptionId) changes.push({ by: "subscription", id: subscriptionId, set: { status: "active" }, notIfCanceled: true });
+      break;
+    }
+    case "charge.refunded": {
+      // A one-time gift refunded in full stops counting as a gift (dashboard, HQ, certificate).
+      // Monthly payments are left alone: the subscription's own events say whether it continues.
+      const sponsorId = chargeSponsorId(object);
+      if (sponsorId && object.refunded === true) {
+        changes.push({ by: "sponsor", id: sponsorId, set: { status: "canceled" }, onlyIfStatus: "gave_once" });
+      }
       break;
     }
     default:

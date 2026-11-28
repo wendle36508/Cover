@@ -397,7 +397,10 @@ function clearErrors() {
   });
 }
 
+let payRun = 0; // bumped whenever the payment step is left, so a late card form is ignored
+
 function removeCardForm() {
+  payRun += 1;
   checkout?.destroy();
   checkout = null;
   $("pay-mount").replaceChildren();
@@ -464,6 +467,8 @@ function showPayError(message) {
 
 /** Real nonprofit: ask Cover's server for Stripe's card form and show it in the pop-up. */
 async function showCardForm(values) {
+  removeCardForm();
+  const run = payRun;
   $("pay-live").hidden = false;
   $("pay-demo").hidden = true;
   $("pay-status").textContent = "Loading the secure payment form…";
@@ -487,18 +492,22 @@ async function showCardForm(values) {
       coverFee: org.feeOn === true && $("f-cover-fee").checked,
       turnstileToken: await takeTurnstileToken(),
     });
+    if (run !== payRun) return; // they went back or closed the pop-up while this loaded
     const stripe = globalThis.Stripe(STRIPE_PUBLISHABLE_KEY, { stripeAccount });
     const record = pendingRecord;
-    checkout = await stripe.createEmbeddedCheckoutPage({
+    const form = await stripe.createEmbeddedCheckoutPage({
       fetchClientSecret: async () => clientSecret,
       onComplete: () => {
         removeCardForm();
         finishSponsor(record);
       },
     });
+    if (run !== payRun) return form.destroy?.();
+    checkout = form;
     $("pay-status").hidden = true;
     checkout.mount("#pay-mount");
   } catch (error) {
+    if (run !== payRun) return;
     showPayError(error instanceof Error ? error.message : "Something went wrong. Please try again.");
   }
 }
@@ -635,7 +644,9 @@ async function start() {
   if (!params.has("session_id")) {
     let forward = false;
     try {
-      forward = await usesNewPage(requestedSlug);
+      // The made-up samples always use the new page (Nov 26, 2026); real nonprofits once Cover switches them.
+      forward = Object.hasOwn(ORGS, requestedSlug);
+      if (!forward) forward = await usesNewPage(requestedSlug);
     } catch {
       forward = false; // can't tell: show this page as before
     }

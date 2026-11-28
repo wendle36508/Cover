@@ -6,37 +6,52 @@
 <meta name="robots" content="noindex">
 <title>Printable sign | Cover</title>
 <link rel="icon" href="brand/icon-32.png" type="image/png" sizes="32x32"><link rel="apple-touch-icon" href="brand/icon-180.png">
-<link rel="stylesheet" href="css/cover.css">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,600&family=Fraunces:ital,opsz,wght,SOFT@1,144,460,100&family=Space+Grotesk:wght@700&display=swap">
+<link rel="stylesheet" href="css/brand.css?v=20261125d">
 <style>
-  /* A one-page sign for events: one letter-size sheet. The buttons at the top don't print. */
+  /* A one-page sign for events, in Cover's look (Nov 26, 2026): one letter-size paper sheet, square edges,
+     thin lines, the nonprofit's own color on the accent and the line. The buttons at the top don't print. */
   @page { size: letter; margin: 0.5in; }
-  body { background: var(--soft); }
-  .tools { max-width: 8.5in; margin: 0 auto; padding: 18px 16px 0; display: flex; gap: 10px; align-items: center; justify-content: space-between; }
-  .tools p { color: var(--muted); font-size: 14px; }
-  .sheet { width: 7.5in; min-height: 10in; margin: 14px auto 40px; background: #fff; border-radius: 18px; padding: 0.55in 0.6in; box-shadow: 0 10px 40px rgba(20,24,28,.08); display: flex; flex-direction: column; align-items: center; text-align: center; }
-  .org { display: flex; align-items: center; gap: 12px; font-weight: 750; font-size: 20px; }
-  .org img { height: 54px; max-width: 120px; object-fit: contain; }
-  h1 { font-size: 54px; letter-spacing: -.04em; line-height: 1.02; margin-top: 22px; }
-  .at { font-size: 22px; color: var(--body); margin-top: 6px; }
-  .photo { width: 100%; height: 3.1in; object-fit: cover; border-radius: 22px; margin-top: 22px; }
-  .scan { display: flex; align-items: center; gap: 28px; margin-top: 26px; text-align: left; }
-  .scan canvas { width: 2.3in; height: 2.3in; flex: none; image-rendering: pixelated; }
-  .scan b { display: block; font-size: 26px; letter-spacing: -.02em; }
-  .scan .link { display: block; font-size: 19px; font-weight: 700; color: var(--green-dark); margin-top: 10px; overflow-wrap: anywhere; }
-  .scan p { color: var(--body); font-size: 17px; margin-top: 10px; }
-  .foot { margin-top: auto; padding-top: 22px; font-size: 13px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
-  .foot img { height: 15px; }
-  .problem { max-width: 520px; margin: 60px auto; text-align: center; color: var(--body); }
+  body { background: var(--cream); }
+  .tools { max-width: 7.5in; margin: 0 auto; padding: 24px 0 0; display: flex; gap: 16px; align-items: center; justify-content: space-between; }
+  .tools p { color: var(--ink-soft); font-size: 14px; }
+  .tools .btn { padding: 12px 20px; font-size: 15px; }
+  .sheet { width: 7.5in; min-height: 10in; margin: 16px auto 48px; background: var(--paper); border: 1px solid var(--line); padding: 0.55in 0.6in; display: flex; flex-direction: column; }
+  .org { display: flex; align-items: center; gap: 12px; font-weight: 600; font-size: 18px; color: var(--ink); padding-bottom: 16px; border-bottom: 2px solid var(--moss); }
+  .org img { height: 48px; max-width: 120px; object-fit: contain; }
+  h1 { font-size: 60px; line-height: 1.02; margin-top: 24px; }
+  h1 .accent { color: var(--moss); }
+  .at { font-size: 20px; color: var(--ink-soft); margin-top: 8px; }
+  .photo { width: 100%; height: 3.3in; object-fit: cover; margin-top: 24px; }
+  .scan { display: flex; align-items: center; gap: 32px; margin-top: 24px; padding-top: 24px; border-top: 1px solid var(--line); }
+  .scan canvas { width: 2.2in; height: 2.2in; flex: none; image-rendering: pixelated; }
+  .scan b { display: block; font-family: "Space Grotesk", sans-serif; font-size: 26px; line-height: 1.15; letter-spacing: -0.018em; }
+  .scan .link { display: block; font-size: 18px; font-weight: 600; color: var(--moss); margin-top: 8px; overflow-wrap: anywhere; }
+  .scan p { color: var(--ink-soft); font-size: 16px; margin-top: 8px; }
+  .foot { margin-top: auto; padding-top: 24px; font-size: 13px; color: var(--ink-soft); display: flex; align-items: center; gap: 8px; }
+  .foot img { height: 16px; width: auto; }
+  .problem { max-width: 520px; margin: 64px auto; text-align: center; color: var(--ink-soft); }
+  /* On a phone the sheet shrinks to fit (it still prints at full letter size) */
+  @media screen and (max-width: 8in) {
+    .tools, .sheet { width: auto; margin-left: 16px; margin-right: 16px; }
+    .sheet { min-height: 0; padding: 24px; }
+    h1 { font-size: 40px; }
+    .photo { height: 220px; }
+    .scan { flex-direction: column; align-items: flex-start; gap: 16px; }
+    .scan canvas { width: 180px; height: 180px; }
+    .scan b { font-size: 22px; }
+  }
   @media print {
     body { background: #fff; }
     .tools { display: none; }
-    .sheet { margin: 0 auto; box-shadow: none; border-radius: 0; padding: 0; width: auto; min-height: 9.9in; }
+    .sheet { margin: 0 auto; border: 0; padding: 0; width: auto; min-height: 9.9in; background: #fff; }
   }
 </style>
 </head>
 <body>
-<div class="tools"><p>One page, letter size. Tip: print in color.</p><button class="btn btn-primary" type="button" id="print">Print sign</button></div>
+<div class="tools"><p>One page, letter size. Tip: print in color.</p><button class="btn btn-moss" type="button" id="print">Print sign</button></div>
 <main id="sign"><p class="problem">Loading…</p></main>
-<script type="module" src="js/sign.js"></script>
+<script type="module" src="js/sign.js?v=20261126a"></script>
 </body>
 </html>

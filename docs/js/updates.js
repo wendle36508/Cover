@@ -83,7 +83,7 @@ async function stopUpdates() {
   actions.append(undo);
   show(
     el("h1", "", "You won't get more updates"),
-    el("p", "", `We've stopped emails about ${who()} from ${info.nonprofit.name}. Your monthly gift keeps going and still helps everyone there.`),
+    el("p", "", `We've stopped emails about ${who()} from ${info.nonprofit.name}. Your gift keeps going and still helps everyone there.`),
     giftsLine(),
     actions,
   );
@@ -105,7 +105,7 @@ async function takeNameOff() {
   actions.append(undo);
   show(
     el("h1", "", "Your name is off the thank-you wall"),
-    el("p", "", `${info.nonprofit.name}'s page won't show your name anymore. Your monthly gift and your updates keep going.`),
+    el("p", "", `${info.nonprofit.name}'s page won't show your name anymore. Your gift and your updates keep going.`),
     actions,
   );
 }
@@ -151,7 +151,7 @@ function drawPicker() {
   footer.append(stop);
   show(
     el("h1", "", `Hi ${info.firstName}, who do you want to follow?`),
-    el("p", "", `Your monthly gift helps everyone at ${info.nonprofit.name} either way. This just picks whose updates you get.`),
+    el("p", "", `Your gift helps everyone at ${info.nonprofit.name} either way. This just picks whose updates you get.`),
     grid,
     footer,
   );

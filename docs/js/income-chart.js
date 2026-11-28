@@ -102,8 +102,15 @@ export function drawIncomeChart(container, income) {
     split.textContent = `Sponsorships ${chartDollars(m.sponsorCents)}, one-time gifts ${chartDollars(m.oneTimeCents)}`;
     tip.append(head, split);
     tip.hidden = false;
+    // Months on the right half anchor the box from the right, so it never runs off the edge.
     const share = p.x / s.width;
-    tip.style.left = `${Math.min(80, Math.max(0, share * 100 - 20))}%`;
+    if (share > 0.5) {
+      tip.style.left = "auto";
+      tip.style.right = `${Math.max(0, (1 - share) * 100 - 20)}%`;
+    } else {
+      tip.style.right = "auto";
+      tip.style.left = `${Math.max(0, share * 100 - 20)}%`;
+    }
   };
   const hide = () => {
     guide.setAttribute("visibility", "hidden");
@@ -117,9 +124,17 @@ export function drawIncomeChart(container, income) {
     hit.addEventListener("pointerdown", () => showMonth(i));
     root.append(hit);
   });
-  root.addEventListener("pointerleave", hide);
+  // A mouse hides it when it leaves; a finger keeps it up until a tap somewhere else.
+  root.addEventListener("pointerleave", (event) => {
+    if (event.pointerType === "mouse") hide();
+  });
   const wrap = document.createElement("div");
   wrap.className = "ic-wrap";
   wrap.append(root, tip);
+  container.icListeners?.abort(); // the last drawing's "tap elsewhere" listener
+  container.icListeners = new AbortController();
+  document.addEventListener("pointerdown", (event) => {
+    if (!wrap.contains(event.target)) hide();
+  }, { signal: container.icListeners.signal });
   container.replaceChildren(wrap);
 }

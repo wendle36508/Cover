@@ -4,7 +4,7 @@
 // the owner downloads the picture and posts it themselves. Cover never posts for them.
 
 import { brandColors } from "./brand.js";
-import { wrapLines } from "./dashboard-logic.js";
+import { wrapLines } from "./dashboard-logic.js?v=20261127a";
 
 export const SIZE = 1080; // square, the size Instagram and Facebook use
 const PAD = 64;

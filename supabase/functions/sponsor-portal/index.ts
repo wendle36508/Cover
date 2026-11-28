@@ -25,7 +25,7 @@
 
 import { adminDatabase, json, requireSetting, stripeClient } from "../_shared/clients.ts";
 import {
-  certificateUrl, fromLine, makeToken, manageLinkEmail, manageLinkFits, manageUrl, makeManageToken, normalizeEmail, readManageToken, REPLY_TO, utcDayStart,
+  certificateUrl, fromLine, makeToken, linkRoomLeft, manageLinkEmail, manageUrl, makeManageToken, normalizeEmail, readManageToken, REPLY_TO, utcDayStart,
 } from "../_shared/email.js";
 import { checkNotABot, fingerprint } from "../_shared/guards.ts";
 import { cleanWaitId, cleanWaitSecret, linkWithWait, newWaitCode, sameText, sha256Hex, waitState } from "../_shared/link-wait.js";
@@ -98,9 +98,12 @@ async function giftsFor(email: string): Promise<Sponsor[]> {
 
 // ---------- "Email me a link" ----------
 
-async function sponsorEmailsSentToday(): Promise<number> {
-  const { count, error } = await adminDatabase().from("sponsor_emails")
+/** Sponsor emails sent today (since midnight UTC): all of them, or only My sponsorships links. */
+async function sponsorEmailsSentToday(onlyLinks = false): Promise<number> {
+  let query = adminDatabase().from("sponsor_emails")
     .select("id", { count: "exact", head: true }).eq("status", "sent").gte("created_at", utcDayStart().toISOString());
+  if (onlyLinks) query = query.eq("kind", "manage_link");
+  const { count, error } = await query;
   if (error) throw error;
   return count ?? 0;
 }
@@ -134,27 +137,37 @@ async function requestLink(request: Request, body: Record<string, unknown>) {
 
   if (!visibleSponsorships(await giftsFor(email)).length) return answer; // nobody to email; same answer either way
 
+  // From here on, every problem is logged but the answer stays "sent": a different answer would tell a
+  // stranger that this email gives through Cover (Nov 28, 2026).
   const apiKey = Deno.env.get("RESEND_API_KEY");
-  if (!apiKey) throw new Problem("Emails are off right now. Write to hello@covergiving.com and we'll help.", 503);
-  if (!manageLinkFits(await sponsorEmailsSentToday())) {
-    throw new Problem("We've sent a lot of emails today. Please try again tomorrow, or write to hello@covergiving.com.", 503);
+  if (!apiKey) {
+    console.error("My sponsorships link not sent: emails are off (no RESEND_API_KEY).");
+    return answer;
+  }
+  if (!linkRoomLeft(await sponsorEmailsSentToday(), await sponsorEmailsSentToday(true))) {
+    console.error("My sponsorships link not sent: today's link budget is used up.");
+    return answer;
   }
   const message = manageLinkEmail(linkWithWait(manageUrl(await makeManageToken(requireSetting("EMAIL_LINK_SECRET"), email)), wait?.id ?? null));
-  const response = await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ from: fromLine("Cover"), to: [email], reply_to: REPLY_TO, ...message }),
-  });
-  const sent = await response.json().catch(() => ({}));
+  let ok = false;
+  let sent: { id?: string; message?: string; name?: string } = {};
+  try {
+    const response = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ from: fromLine("Cover"), to: [email], reply_to: REPLY_TO, ...message }),
+    });
+    ok = response.ok;
+    sent = await response.json().catch(() => ({}));
+    if (!ok) console.error("Resend refused the My gifts email", response.status, sent?.message ?? sent?.name);
+  } catch (failure) {
+    console.error("Couldn't reach Resend for the My gifts email", failure instanceof Error ? failure.message : failure);
+  }
   const { error: logError } = await db.from("sponsor_emails").insert({
     nonprofit_id: null, sponsor_id: null, item_id: null, kind: "manage_link",
-    status: response.ok ? "sent" : "failed", provider_id: sent?.id ?? null,
+    status: ok ? "sent" : "failed", provider_id: sent?.id ?? null,
   });
   if (logError) console.error("Couldn't log the My gifts email", logError.message);
-  if (!response.ok) {
-    console.error("Resend refused the My gifts email", response.status, sent?.message ?? sent?.name);
-    throw new Problem("We couldn't send the email just now. Please try again in a minute.", 502);
-  }
   return answer;
 }
 

@@ -143,3 +143,48 @@ export function profileLabels(item, settings) {
     dislikes: first ? "I'm not a fan of" : "Not a fan of",
   };
 }
+
+/**
+ * A made-up sample nonprofit (orgs.js: rescue, pantry, youth) in the same shape as a live one, so the
+ * "See a sample page" links show the new sponsor page (Nov 26, 2026). Nothing on it is charged or saved.
+ * Returns null for anything that isn't a sample.
+ */
+export function sampleOrg(slug, orgs) {
+  const sample = Object.hasOwn(orgs ?? {}, slug) ? orgs[slug] : null;
+  if (!sample) return null;
+  const photo = (name) => (name ? (name.includes("/") ? name : `photos/${name}.jpg`) : "");
+  return {
+    ...sample,
+    slug,
+    sample: true,
+    live: false,
+    newPage: true,
+    id: null,
+    priceCents: sample.price * 100,
+    feeOn: false,
+    ownHeadline: null,
+    ownLead: null,
+    heroPhotoWide: undefined,
+    recent: [],
+    wall: [...(sample.wall ?? [])],
+    faq: (sample.faq ?? []).map(([q, a]) => ({ q, a })),
+    items: sample.items.map((item, index) => ({
+      id: `sample-${index + 1}`,
+      name: item.name,
+      photo: photo(item.photo),
+      focus: "",
+      badge: item.badge ?? "",
+      note: item.note ?? "",
+      story: "",
+      facts: {},
+      isGroup: false,
+      why: "",
+      loves: "",
+      dislikes: "",
+      addedAt: null,
+      morePhotos: [],
+      hot: item.hot === true,
+      sponsors: item.sponsors ?? 0,
+    })),
+  };
+}

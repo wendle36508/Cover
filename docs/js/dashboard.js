@@ -10,17 +10,17 @@ import {
   finishSummary, greeting, monthStats, nameFromFile, newestSponsors, objectPosition, photoPath, photoProblem, postSummary, slugify,
   sponsorName, statusLabel, updateAudience, validateItem, validatePage, validateSignup, wallName, wallStatus, welcomeCandidates,
   welcomeCaption, welcomeFileName, welcomeHeadline, whenText, listedSponsors
-} from "./dashboard-logic.js";
+} from "./dashboard-logic.js?v=20261127a";
 import { finishSignInFromLink } from "./auth-link.js";
 import { recordTermsAgreement } from "./terms.js";
-import { canvasToPng, drawWelcome } from "./welcome-image.js";
+import { canvasToPng, drawWelcome } from "./welcome-image.js?v=20261127a";
 import { applyBrand, BRAND_SWATCHES, normalizeHex, safeImageUrl, validateLook } from "./brand.js";
 import { money } from "./sponsor.js";
 import { drawQr, qrFileName, shareLink, signLink } from "./share.js";
 import { ICON_LABELS, ICON_NAMES } from "./icons.js";
 import { MONTH_SHORT, pageSettings, TEMPLATES } from "./templates.js";
 import { callServer, pageUrl, supabase } from "./supabase.js";
-import { chartDollars, drawIncomeChart } from "./income-chart.js";
+import { chartDollars, drawIncomeChart } from "./income-chart.js?v=20261127a";
 import { DEMO, demoDashboard, demoIncome } from "./dashboard-demo.js";
 
 const LOGO_LONG_SIDE = 512; // logos are small on screen; this keeps them sharp on phones
@@ -53,7 +53,8 @@ function toast(message) {
   $("toast-msg").textContent = message;
   $("toast-msg").hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => ($("toast-msg").hidden = true), 3200);
+  const readingTime = Math.min(9000, Math.max(3200, String(message).length * 60)); // long news stays up longer
+  toastTimer = setTimeout(() => ($("toast-msg").hidden = true), readingTime);
 }
 
 function showErrors(prefix, errors) {
@@ -62,6 +63,41 @@ function showErrors(prefix, errors) {
     const target = $(`${prefix}${field}`);
     if (target) target.textContent = message;
   }
+}
+
+/** Did this fail because the sign-in ran out (not a real problem with what she typed)? */
+function signedOutError(error) {
+  return error?.code === "42501" || error?.code === "PGRST301" || error?.status === 401 || /JWT|sign in again/i.test(error?.message ?? "");
+}
+
+/** A bar across the top: signed out, with a link to sign back in. */
+function showSignedOut() {
+  if (DEMO || $("signed-out")) return;
+  const bar = el("div", "signed-out-bar");
+  bar.id = "signed-out";
+  bar.setAttribute("role", "alert");
+  const again = el("a", "", "Sign in again");
+  again.href = pageUrl("signin.html");
+  bar.append(el("span", "", "You've been signed out, so changes can't be saved. "), again);
+  document.body.prepend(bar);
+}
+
+/** The message to show when a save fails. */
+function saveProblem(error, fallback = "That didn't save. Please try again.") {
+  if (signedOutError(error)) {
+    showSignedOut();
+    return "You've been signed out. Sign in again to save this.";
+  }
+  return fallback;
+}
+
+let signingOut = false;
+try {
+  supabase.auth.onAuthStateChange((event) => {
+    if (event === "SIGNED_OUT" && !signingOut) showSignedOut();
+  });
+} catch {
+  // the demo has no sign-in
 }
 
 const label = () => state.nonprofit.page?.navLabel || "Things to follow";
@@ -107,30 +143,40 @@ async function refreshStripeStatus() {
 
 // ---------- Money in: the last 12 months of real payments ----------
 
-let incomeFor = null; // which nonprofit the chart was drawn for (it's drawn once per visit)
+let incomeSaved = null; // { for: nonprofit id, income }: loaded once per visit, drawn whenever Home shows
+let incomeLoading = null;
 
 async function drawIncome() {
-  if (incomeFor === state.nonprofit.id) return;
-  incomeFor = state.nonprofit.id;
-  let income = null;
-  try {
-    income = DEMO ? demoIncome() : hasStripeAccount() ? await callServer("stripe-connect", { action: "income", nonprofitId: state.nonprofit.id }) : null;
-  } catch (error) {
-    console.warn("Couldn't load income", error);
-    $("income-note").textContent = "We couldn't load your payments just now. Refresh to try again.";
-    incomeFor = null;
-    return;
-  }
-  if (!income) {
+  const id = state.nonprofit.id;
+  if (incomeSaved?.for === id) return paintIncome(incomeSaved.income);
+  if (!DEMO && !hasStripeAccount()) {
+    // Not saved, so the chart loads as soon as payouts are set up (no refresh needed).
     $("income-note").textContent = "Set up payouts, and every gift that comes in shows here month by month.";
     $("income-chart").replaceChildren();
     return;
   }
+  if (incomeLoading) return;
+  incomeLoading = (async () => {
+    try {
+      const income = DEMO ? demoIncome() : await callServer("stripe-connect", { action: "income", nonprofitId: state.nonprofit.id });
+      incomeSaved = { for: id, income };
+      if (state.nonprofit.id === id) paintIncome(income);
+    } catch (error) {
+      console.warn("Couldn't load income", error);
+      $("income-note").textContent = "We couldn't load your payments just now. Refresh to try again.";
+    } finally {
+      incomeLoading = null;
+    }
+  })();
+}
+
+function paintIncome(income) {
   $("income-sum").textContent = `${chartDollars(income.thisMonthCents)} this month`;
   $("income-note").textContent = income.totalCents
     ? `${chartDollars(income.totalCents)} in the last 12 months. Real payments to your Stripe account, after refunds.`
     : "No payments yet. Your first gift shows here.";
-  drawIncomeChart($("income-chart"), income);
+  // Drawn only while Home is on screen, so it's sized for this screen (show("overview") redraws it).
+  if ($("income-chart").clientWidth) drawIncomeChart($("income-chart"), income);
   const head = el("tr");
   ["Month", "Sponsorships", "One-time gifts", "Total"].forEach((h) => head.append(el("th", "", h)));
   $("income-table").replaceChildren(head, ...[...income.months].reverse().map((m) => {
@@ -200,7 +246,9 @@ function drawOverview() {
   $("m-goal").textContent = `of ${money(stats.goal)} goal`;
   $("m-bar").style.width = `${stats.percent}%`;
   $("m-pct").textContent = `${stats.percent}% covered`;
-  $("m-togo").textContent = stats.sponsorsToGoal ? `${stats.sponsorsToGoal} more sponsors reaches your goal` : "Goal reached!";
+  $("m-togo").textContent = stats.sponsorsToGoal
+    ? `${stats.sponsorsToGoal} more sponsor${stats.sponsorsToGoal === 1 ? "" : "s"} to reach your goal`
+    : "Goal reached!";
   $("t-active").textContent = stats.activeCount;
   $("t-active-new").textContent = stats.newThisMonth ? `+${stats.newThisMonth} this month` : "";
   $("t-biz").textContent = stats.businesses;
@@ -222,7 +270,7 @@ function drawOverview() {
   $("attention").replaceChildren();
   if (stats.needsAttention) {
     const box = el("div", "alert");
-    box.append(el("b", "", `${stats.needsAttention} sponsor${stats.needsAttention > 1 ? "s'" : "'s"} card failed. `),
+    box.append(el("b", "", stats.needsAttention > 1 ? `${stats.needsAttention} sponsors' cards didn't go through. ` : "1 sponsor's card didn't go through. "),
       el("span", "", "We retry the card automatically and email them to update it. Nothing you need to do."));
     $("attention").append(box);
   }
@@ -447,6 +495,13 @@ function drawItems() {
       reopen.addEventListener("click", () => setItemStatus(item, "active", null));
       actions.append(reopen);
     }
+    // Remove: only for one nobody has ever sponsored (a duplicate or a wrong photo). Sponsored ones get "Mark adopted".
+    if (!state.sponsors.some((s) => s.item_id === item.id)) {
+      const remove = el("button", "link-btn remove-item", "Remove");
+      remove.type = "button";
+      remove.addEventListener("click", () => removeItem(item));
+      actions.append(remove);
+    }
     body.append(actions);
     card.append(body);
     return card;
@@ -461,7 +516,23 @@ function drawItems() {
   $("item-grid").replaceChildren(...cards, add);
 }
 
+async function removeItem(item) {
+  if (!confirm(`Remove ${item.name} from your page? This can't be undone.`)) return;
+  const { error } = await supabase.from("follow_items").delete().eq("id", item.id);
+  if (error) {
+    toast(error.code === "23503" ? `${item.name} has history on Cover, so it can't be removed. Mark it ${state.nonprofit.kind === "animal" ? "adopted" : "finished"} instead.` : saveProblem(error, "That didn't remove. Please try again."));
+    return;
+  }
+  toast(`${item.name} removed`);
+  await reload();
+}
+
+let itemSession = 0; // bumped each time the edit box opens, so a slow upload can't land on another one
+let itemDirty = false; // something typed or picked in the edit box that isn't saved yet
+
 function openItem(item) {
+  itemSession += 1;
+  itemDirty = false;
   state.editing = item;
   state.focus = clampFocus(item?.photo_focus_x, item?.photo_focus_y);
   const form = $("item-form");
@@ -478,6 +549,7 @@ function openItem(item) {
   drawMorePhotos();
   drawItemExtras(item);
   showCropEditor(item?.photo_url ?? "");
+  $("i-photo-pick").textContent = item?.photo_url ? "Change photo" : "Choose photo";
   $("item-save").disabled = false;
   $("item-dialog").showModal();
   form.elements.name.focus();
@@ -497,13 +569,14 @@ async function openShare(item = null) {
     try {
       await navigator.clipboard.writeText(link);
       $("share-copy").textContent = "Copied";
+      rememberShared();
     } catch {
       $("share-copy").textContent = "Copy it above";
     }
   };
   // On phones: the phone's own share menu (Messages, Facebook, email...).
   $("share-native").hidden = typeof navigator.share !== "function";
-  $("share-native").onclick = () => navigator.share({ title: item ? `Sponsor ${item.name}` : np.name, url: link }).catch(() => {});
+  $("share-native").onclick = () => navigator.share({ title: item ? `Sponsor ${item.name}` : np.name, url: link }).then(rememberShared).catch(() => {});
   $("share-sign").href = signLink(np.slug, item?.name ?? null);
   $("share-dialog").showModal();
   const hasQr = await drawQr($("share-qr"), link);
@@ -603,6 +676,7 @@ $("i-photo").addEventListener("change", (event) => {
   if (file && !problem) {
     state.focus = { ...DEFAULT_FOCUS };
     showCropEditor(URL.createObjectURL(file));
+    $("i-photo-pick").textContent = "Change photo";
   }
 });
 
@@ -642,7 +716,8 @@ $("item-form").addEventListener("submit", async (event) => {
       ? supabase.from("follow_items").update(row).eq("id", state.editing.id)
       : supabase.from("follow_items").insert({ ...row, nonprofit_id: state.nonprofit.id, sort_order: state.items.length });
     const { error } = await query;
-    if (error) throw new Error(error.code === "23505" ? "You already have one with that name." : "That didn't save. Please try again.");
+    if (error) throw new Error(error.code === "23505" ? "You already have one with that name." : saveProblem(error));
+    itemDirty = false;
     $("item-dialog").close();
     toast(state.editing ? "Saved" : `${result.values.name} added`);
     await reload();
@@ -724,7 +799,10 @@ function drawMorePhotos() {
     box.append(img, remove);
     return box;
   }));
-  $("i-more").disabled = state.morePhotos.length >= MORE_PHOTOS_MAX;
+  const full = state.morePhotos.length >= MORE_PHOTOS_MAX;
+  $("i-more").disabled = full;
+  $("i-more-pick").classList.toggle("is-disabled", full);
+  $("i-more-pick").textContent = full ? `${MORE_PHOTOS_MAX} photos added` : "Add photos";
 }
 
 $("i-more").addEventListener("change", async (event) => {
@@ -733,8 +811,11 @@ $("i-more").addEventListener("change", async (event) => {
   const room = MORE_PHOTOS_MAX - state.morePhotos.length;
   const errors = [];
   if (files.length > room) errors.push(`Only ${MORE_PHOTOS_MAX} extra photos fit, so the last ${files.length - room} weren't added.`);
+  const session = itemSession; // the edit box these photos belong to
+  const photos = state.morePhotos;
   $("item-save").disabled = true;
   for (const [index, file] of files.slice(0, Math.max(0, room)).entries()) {
+    if (session !== itemSession) return; // the box was closed or another one opened: stop
     const problem = photoProblem(file);
     if (problem) {
       errors.push(`${file.name}: ${problem}`);
@@ -742,12 +823,15 @@ $("i-more").addEventListener("change", async (event) => {
     }
     $("ie-more").textContent = `Adding photo ${index + 1}…`;
     try {
-      state.morePhotos.push(await uploadPhoto(file));
+      const url = await uploadPhoto(file);
+      if (session !== itemSession) return;
+      photos.push(url);
       drawMorePhotos();
     } catch (error) {
       errors.push(`${file.name}: ${error.message}`);
     }
   }
+  if (session !== itemSession) return;
   $("item-save").disabled = false;
   $("ie-more").textContent = errors.join(" ");
 });
@@ -800,8 +884,8 @@ $("bulk-photos").addEventListener("change", async (event) => {
     }
   }
   await reload();
-  status.textContent = `${added} added. Click Edit on each to fix the name, add a line about them, and check the crop.` +
-    (failed.length ? ` ${failed.length} didn't work: ${failed.join(" · ")}` : "");
+  status.textContent = `${added} added. Tap Edit on each to fix the name, add a line about them, and check the crop.` +
+    (failed.length ? ` ${failed.length} didn't work: ${failed.join(", ")}` : "");
 });
 
 function openFinish(item) {
@@ -820,10 +904,11 @@ function openFinish(item) {
 async function setItemStatus(item, status, note) {
   const { error } = await supabase.from("follow_items").update({ status, finished_note: note }).eq("id", item.id);
   if (error) {
-    toast("That didn't save. Please try again.");
+    toast(saveProblem(error));
     return;
   }
-  toast(status === "finished" ? `${item.name} marked finished` : `${item.name} is back on your page`);
+  const done = state.nonprofit.kind === "animal" ? "marked adopted" : "marked finished";
+  toast(status === "finished" ? `${item.name} ${done}` : `${item.name} is back on your page`);
   await reload();
 }
 
@@ -839,11 +924,12 @@ $("finish-form").addEventListener("submit", async (event) => {
       action: "finish", itemId: item.id, note,
     });
     $("finish-dialog").close();
-    toast(finishSummary(item.name, result));
+    toast(finishSummary(item.name, result, state.nonprofit.kind === "animal"));
     await reload();
   } catch (error) {
     $("finish-save").disabled = false;
     $("finish-save").textContent = state.nonprofit.kind === "animal" ? `Yes, ${item.name} was adopted` : "Mark finished";
+    if (signedOutError(error)) showSignedOut();
     $("finish-error").textContent = error.message;
   }
 });
@@ -859,7 +945,10 @@ function drawUpdatePhoto() {
   $("u-photo-pick").textContent = src ? "Change photo" : "Add photo";
 }
 
+let updateSession = 0;
+
 function openPostUpdate(item) {
+  updateSession += 1;
   state.updating = item;
   state.updatePhoto = "";
   $("update-form").reset();
@@ -887,9 +976,13 @@ $("u-photo-file").addEventListener("change", async (event) => {
   if ($("u-photo-error").textContent) return;
   $("u-photo-pick").textContent = "Uploading…";
   $("update-send").disabled = true;
+  const session = updateSession;
   try {
-    state.updatePhoto = await uploadPhoto(file);
+    const url = await uploadPhoto(file);
+    if (session !== updateSession) return; // a different update box is open now
+    state.updatePhoto = url;
   } catch (error) {
+    if (session !== updateSession) return;
     $("u-photo-error").textContent = error.message;
   }
   $("update-send").disabled = false;
@@ -916,13 +1009,17 @@ $("update-form").addEventListener("submit", async (event) => {
   } catch (error) {
     $("update-send").disabled = false;
     $("update-send").textContent = "Send update";
+    if (signedOutError(error)) showSignedOut();
     $("update-error").textContent = error.message;
   }
 });
 
 // ---------- your page ----------
 
+let pageDirty = false; // something on "Your page" changed and isn't saved yet
+
 function fillPageForm() {
+  pageDirty = false;
   const np = state.nonprofit;
   const form = $("page-form");
   form.elements.name.value = np.name;
@@ -994,7 +1091,7 @@ function wireLookUpload(key, prefix) {
     $(`${prefix}-pick`).textContent = "Uploading…";
     try {
       state.look[key] = await uploadPhoto(file, { logo: key === "logo" });
-      toast(key === "logo" ? "Logo added. Click Save changes to keep it." : "Photo added. Click Save changes to keep it.");
+      toast(key === "logo" ? "Logo added. Tap Save changes at the bottom to keep it." : "Photo added. Tap Save changes at the bottom to keep it.");
     } catch (error) {
       errorBox.textContent = error.message;
     }
@@ -1007,6 +1104,17 @@ function wireLookUpload(key, prefix) {
 }
 wireLookUpload("logo", "logo");
 wireLookUpload("coverPhoto", "cover");
+
+$("page-form").addEventListener("input", () => (pageDirty = true));
+$("page-form").addEventListener("change", () => (pageDirty = true));
+$("page-form").addEventListener("click", (event) => {
+  const button = event.target.closest("button");
+  if (button && button.type !== "submit") pageDirty = true; // color circles, add/remove rows, photo buttons
+});
+// Leaving the dashboard with unsaved changes: the browser asks first.
+window.addEventListener("beforeunload", (event) => {
+  if (pageDirty || itemDirty) event.preventDefault();
+});
 
 $("page-form").addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -1033,16 +1141,24 @@ $("page-form").addEventListener("submit", async (event) => {
     if (value === null || (Array.isArray(value) && value.length === 0)) delete page[key];
     else page[key] = value;
   }
-  const { error } = await supabase.from("nonprofits")
-    .update({ name: values.name, page, monthly_price_cents: values.priceCents, monthly_goal_cents: values.goalCents })
-    .eq("id", state.nonprofit.id);
-  if (error) {
-    $("pe-form").textContent = "That didn't save. Please try again.";
-    return;
+  $("page-save").disabled = true;
+  $("page-save").textContent = "Saving…";
+  try {
+    const { error } = await supabase.from("nonprofits")
+      .update({ name: values.name, page, monthly_price_cents: values.priceCents, monthly_goal_cents: values.goalCents })
+      .eq("id", state.nonprofit.id);
+    if (error) {
+      $("pe-form").textContent = saveProblem(error);
+      return;
+    }
+    pageDirty = false;
+    $("page-saved").hidden = false;
+    setTimeout(() => ($("page-saved").hidden = true), 2500);
+    await reload();
+  } finally {
+    $("page-save").disabled = false;
+    $("page-save").textContent = "Save changes";
   }
-  $("page-saved").hidden = false;
-  setTimeout(() => ($("page-saved").hidden = true), 2500);
-  await reload();
 });
 
 // ---------- "Your new sponsor page" settings (new sponsor pages, phase 2, Nov 23) ----------
@@ -1160,7 +1276,8 @@ function storyRow(story, index = 0) {
 $("p-template").addEventListener("change", () => {
   const t = TEMPLATES[$("p-template").value];
   if (!t) return;
-  const current = sponsorSettings();
+  // Start from what's in the boxes now (typed but maybe not saved), so numbers, stories and questions stay.
+  const current = { ...sponsorSettings(), ...readSponsorSettings() };
   drawSponsorSettings({ ...current, template: $("p-template").value, firstPerson: t.firstPerson, factFields: t.factFields, helps: t.helps });
 });
 
@@ -1212,6 +1329,16 @@ async function drawConnect() {
 
 // ---------- copy link, navigation, sign out ----------
 
+/** Tick "Share your page link" on the to-do list (however she shared it). */
+function rememberShared() {
+  try {
+    localStorage.setItem(linkSharedKey(), "yes");
+  } catch {
+    // remembering is optional
+  }
+  drawOverview();
+}
+
 async function copyLink() {
   try {
     await navigator.clipboard.writeText(publicUrl());
@@ -1219,12 +1346,7 @@ async function copyLink() {
   } catch {
     toast(publicUrl());
   }
-  try {
-    localStorage.setItem(linkSharedKey(), "yes");
-  } catch {
-    // remembering is optional
-  }
-  drawOverview();
+  rememberShared();
 }
 
 function show(view) {
@@ -1236,6 +1358,7 @@ function show(view) {
   history.replaceState(null, "", `#${view}`);
   window.scrollTo(0, 0);
   if (view === "connect") drawConnect();
+  if (view === "overview" && state.nonprofit) drawIncome(); // now it has a width to draw at
   if (view === "payments" || view === "settings") {
     if (!hasStripeAccount()) {
       const target = view === "payments" ? "payments-mount" : "account-mount";
@@ -1270,13 +1393,35 @@ $("tab-more").addEventListener("click", () => {
 });
 document.querySelectorAll("[data-copy-link]").forEach((button) => button.addEventListener("click", copyLink));
 $("add-item").addEventListener("click", () => openItem(null));
-$("item-close").addEventListener("click", () => $("item-dialog").close());
+const DISCARD_TEXT = "Close without saving? What you changed will be lost.";
+$("item-close").addEventListener("click", () => {
+  if (itemDirty && !confirm(DISCARD_TEXT)) return;
+  itemDirty = false;
+  $("item-dialog").close();
+});
+// Esc, or the back gesture on a phone
+$("item-dialog").addEventListener("cancel", (event) => {
+  if (itemDirty && !confirm(DISCARD_TEXT)) event.preventDefault();
+  else itemDirty = false;
+});
+$("item-form").addEventListener("input", () => (itemDirty = true));
+$("item-form").addEventListener("change", () => (itemDirty = true));
+$("item-form").addEventListener("click", (event) => {
+  if (event.target.closest("#i-facts button, #crop-wrap, #more-photos button")) itemDirty = true; // picks, crop, removing a photo
+});
+$("update-close").addEventListener("click", () => {
+  if ($("u-text").value.trim() && !confirm("Close without sending? Your update will be lost.")) return;
+  $("update-dialog").close();
+});
+$("update-dialog").addEventListener("cancel", (event) => {
+  if ($("u-text").value.trim() && !confirm("Close without sending? Your update will be lost.")) event.preventDefault();
+});
 $("finish-close").addEventListener("click", () => $("finish-dialog").close());
-$("update-close").addEventListener("click", () => $("update-dialog").close());
 $("welcome-close").addEventListener("click", () => $("welcome-dialog").close());
 $("welcome-download").addEventListener("click", downloadWelcome);
 $("welcome-copy").addEventListener("click", copyWelcomeCaption);
 $("sign-out").addEventListener("click", async () => {
+  signingOut = true;
   await supabase.auth.signOut();
   location.replace(pageUrl("signin.html"));
 });
@@ -1301,10 +1446,12 @@ function drawAll() {
   drawOverview();
   drawSponsors();
   drawItems();
-  fillPageForm();
+  if (!pageDirty) fillPageForm(); // keep what she's typed but not saved yet
+  $("sponsor-settings-panel").hidden = np.new_page !== true; // these only show on the new sponsor page
   drawTeam();
   drawAdminTools();
-  if (hasStripeAccount()) mountStripe("notification-banner", "banner-mount");
+  // Stripe's notices (like "verify your details") are for whoever manages payouts: the owner, or Cover.
+  if (hasStripeAccount() && (state.role === "owner" || state.admin)) mountStripe("notification-banner", "banner-mount");
 }
 
 // ---------- people who run this page ----------
@@ -1312,6 +1459,12 @@ function drawAll() {
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 async function drawTeam() {
+  // Only owners (and Cover) can invite another owner; helpers invite helpers.
+  const canInviteOwner = state.role === "owner" || state.admin;
+  const ownerOption = $("inv-role").querySelector('option[value="owner"]');
+  ownerOption.disabled = !canInviteOwner;
+  ownerOption.hidden = !canInviteOwner;
+  if (!canInviteOwner) $("inv-role").value = "admin";
   const { data: invites } = await supabase.from("staff_invites").select("email, role").eq("nonprofit_id", state.nonprofit.id);
   const rows = [{ email: state.user.email, role: state.role, you: true }, ...(invites ?? []).map((i) => ({ ...i, pending: true }))];
   const head = el("tr");
@@ -1335,8 +1488,17 @@ async function drawTeam() {
   }));
 }
 
-/** The message Tanner sends the owner (copied for him). */
-function inviteMessage(email) {
+/** The message to send the person invited (copied for you): payouts steps only when Cover invites the owner. */
+function inviteMessage(email, role) {
+  const signIn = pageUrl("signin.html");
+  if (role !== "owner") {
+    return `Hi! I added you to help run ${state.nonprofit.name}'s sponsor page on Cover. Sign in at ${signIn} with ${email}. ` +
+      `You'll be able to add ${label().toLowerCase()}, post updates for sponsors and see who's sponsoring. Our page: ${publicUrl()}`;
+  }
+  if (!state.admin) {
+    return `Hi! I added you as an owner of ${state.nonprofit.name}'s sponsor page on Cover. Sign in at ${signIn} with ${email} ` +
+      `to see sponsors, post updates and manage the page and payouts. Our page: ${publicUrl()}`;
+  }
   return `Hi! I set up a monthly sponsor page for ${state.nonprofit.name} on Cover. To finish, go to ${pageUrl("signin.html")} ` +
     `and sign in with ${email}. You'll land on one short step: setting up payouts so donations go to your bank. ` +
     `It takes about 10 minutes. Have these ready: your EIN, your bank login (or routing and account numbers), a photo ID, ` +
@@ -1346,8 +1508,9 @@ function inviteMessage(email) {
 
 async function sendInvite(email, role) {
   const { error } = await supabase.rpc("invite_to_nonprofit", { target: state.nonprofit.id, invite_email: email, invite_role: role });
-  if (error) throw new Error(error.code === "P0001" ? error.message : "That invite didn't save. Please try again.");
-  const text = inviteMessage(email);
+  // The server's own words for "not allowed" (like a helper inviting an owner) are clear, so show them.
+  if (error) throw new Error(["P0001", "42501"].includes(error.code) && error.message ? error.message : saveProblem(error, "That invite didn't save. Please try again."));
+  const text = inviteMessage(email, role);
   $("invite-text").value = text;
   $("invite-message").hidden = false;
   try {

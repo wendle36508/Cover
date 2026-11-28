@@ -2,10 +2,10 @@
 // Opened from the dashboard's Share box. Shows the nonprofit's logo, the dog's (or cover) photo, a big
 // QR code and the short share link. Works for pages that aren't live yet when the owner is signed in.
 
-import { applyBrand, safeImageUrl } from "./brand.js";
+import { applyTheme, safeImageUrl } from "./brand.js?v=20261125b";
 import { loadLiveOrg } from "./live.js";
 import { drawQr, shareLink } from "./share.js";
-import { findItemBySlug, midSentence, money } from "./sponsor.js";
+import { findItemBySlug, midSentence } from "./sponsor.js";
 
 const params = new URLSearchParams(location.search);
 const $ = (id) => document.getElementById(id);
@@ -37,7 +37,7 @@ async function start() {
     // shown below
   }
   if (!org) return problem("We couldn't find that page. Open the sign from your dashboard's Share button while you're signed in.");
-  applyBrand(document.body, org.brandColor);
+  applyTheme(document.body, org.brandColor); // their color on the line and the accent
   const item = findItemBySlug(org.items, params.get("dog"));
   const one = singular(org.navLabel);
   document.title = `Sign: ${item ? item.name : org.name} | Cover`;
@@ -53,7 +53,10 @@ async function start() {
   }
   top.append(el("span", "", org.name));
   sheet.append(top);
-  sheet.append(el("h1", "", item ? `Sponsor ${item.name}` : one ? `Sponsor a ${one}` : `Sponsor ${org.name}`));
+  // "Sponsor" in the logo's letters, then the one accent phrase: the dog's name, "a dog." or the nonprofit.
+  const h1 = el("h1", "", "Sponsor ");
+  h1.append(el("span", "accent", item ? `${item.name}.` : one ? `a ${one}.` : `${org.name}.`));
+  sheet.append(h1);
   sheet.append(el("p", "at", item ? `at ${org.name}` : one ? `at ${org.name}` : "Monthly sponsorship"));
 
   const photoUrl = item ? item.photo : safeImageUrl(org.heroPhotoWide) || org.items[0]?.photo;
@@ -72,14 +75,14 @@ async function start() {
   words.append(
     el("b", "", "Scan with your phone camera"),
     el("span", "link", link.replace(/^https:\/\//, "")),
-    el("p", "", `${money(org.price)} a month. Every gift goes into one fund for ${midSentence(org.everyone)}.`),
+    el("p", "", `Any amount, monthly or one time. Every gift goes into one fund for ${midSentence(org.everyone)}.`),
   );
   scan.append(canvas, words);
   sheet.append(scan);
 
   const foot = el("p", "foot", "Powered by");
   const cover = el("img");
-  cover.src = "brand/logo.png";
+  cover.src = "brand/logo.png"; // the locked C-heart logo
   cover.alt = "Cover";
   foot.append(cover);
   sheet.append(foot);
