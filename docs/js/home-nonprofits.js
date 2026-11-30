@@ -115,6 +115,9 @@ async function draw() {
     showEmpty();
     return;
   }
+  // Let the rest of the homepage use them too (the "How it works" card shows a real dog).
+  window.coverNonprofits = nonprofits;
+  document.dispatchEvent(new CustomEvent("cover:nonprofits", { detail: nonprofits }));
   const layout = layoutFor(nonprofits.length);
   if (layout === "hidden") {
     showEmpty();

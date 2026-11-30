@@ -4,173 +4,176 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Cover | Sponsor a local nonprofit</title>
-<meta name="description" content="Sponsor a dog, a program or a room at a nonprofit near you. Give monthly, any amount, and get photos and news from the one you follow.">
+<meta name="description" content="Sponsor a dog, a program or a room at a nonprofit near you. Give any amount, and get photos and news from the one you follow.">
+<meta name="theme-color" content="#26301D">
 <link rel="icon" href="brand/icon-32.png" type="image/png" sizes="32x32"><link rel="apple-touch-icon" href="brand/icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,600&family=Fraunces:ital,opsz,wght,SOFT@1,144,460,100&family=Space+Grotesk:wght@700&display=swap">
 <link rel="stylesheet" href="css/brand.css?v=20261125d">
-<style>
-  /* covergiving.com is the donor side (Tanner, Nov 24, 2026): the nonprofits first, how sponsoring
-     works, and a way for nonprofits to sign up. The nonprofit pitch lives at nonprofits.html. */
-  .hero { min-height: 640px; display: flex; align-items: center; }
-  .hero > img { object-position: 20% 30%; }
-  .hero .inner { width: 100%; }
-  .hero .words { margin-left: auto; width: 46%; padding: 96px 0; }
-  .hero h1 { margin-bottom: 24px; }
-  .hero .lead { margin-bottom: 32px; }
-  .actions { display: flex; gap: 16px; flex-wrap: wrap; }
-  .hero .note { margin-top: 24px; font-size: 14px; }
-
-  /* Live nonprofits (filled in by js/home-nonprofits.js) */
-  .np-featured { display: grid; grid-template-columns: 1.2fr 1fr; margin-top: 48px; }
-  .np-featured .photo { min-height: 480px; display: flex; align-items: flex-end; text-decoration: none; }
-  .np-featured .photo .words { padding: 32px; }
-  .np-featured .photo h3 { font-size: 40px; }
-  .np-side { padding: 32px 0 0 48px; display: flex; flex-direction: column; }
-  .np-side .np-org { display: flex; align-items: center; gap: 16px; margin-bottom: 16px; font-weight: 600; }
-  .np-side .np-org img { height: 48px; width: auto; }
-  .np-side p { color: var(--ink-soft); margin-bottom: 32px; }
-  .np-dogs { display: grid; grid-template-columns: repeat(2, 1fr); border-top: 1px solid var(--line); }
-  .np-dog { display: flex; gap: 16px; align-items: center; padding: 16px 0; border-bottom: 1px solid var(--line); text-decoration: none; }
-  .np-dog:nth-child(odd) { padding-right: 16px; border-right: 1px solid var(--line); }
-  .np-dog:nth-child(even) { padding-left: 16px; }
-  .np-dog img { width: 64px; height: 64px; object-fit: cover; flex: none; }
-  .np-dog b { display: block; }
-  .np-dog span { font-size: 14px; color: var(--moss); font-weight: 600; }
-  .np-side .btn { margin-top: 32px; align-self: flex-start; }
-  .np-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; margin-top: 48px; }
-  .np-card { aspect-ratio: 4 / 5; display: flex; align-items: flex-end; text-decoration: none; }
-  .np-card .words { padding: 24px; }
-  .np-card h3 { font-size: 28px; margin-bottom: 8px; }
-  .np-card .where { font-size: 14px; color: var(--cream-soft); margin-bottom: 16px; }
-  .np-empty { margin-top: 48px; padding: 32px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 32px; }
-  .np-empty > img { height: 96px; width: auto; flex: none; }
-  .np-empty p { color: var(--ink-soft); margin-bottom: 16px; max-width: 36em; }
-
-  .steps { grid-template-columns: repeat(3, 1fr); margin-top: 64px; }
-  .steps .n { font-size: 14px; color: var(--light-sage); font-weight: 600; margin-bottom: 8px; display: block; }
-  .steps h3 { font-size: 32px; margin-bottom: 8px; }
-  .gets { display: grid; grid-template-columns: 1fr 1fr; gap: 64px; align-items: start; }
-  .gets > img { width: 100%; aspect-ratio: 4 / 5; object-fit: cover; object-position: 50% 25%; }
-  .ticks { list-style: none; margin-top: 32px; border-top: 1px solid var(--line); }
-  .ticks li { display: flex; gap: 16px; align-items: flex-start; padding: 16px 0; border-bottom: 1px solid var(--line); }
-  .ticks img { width: 24px; height: auto; flex: none; margin-top: 2px; }
-  .ticks a { color: var(--moss); }
-  .money { margin-top: 48px; }
-  .money h3 { margin-bottom: 16px; }
-  .money p { color: var(--ink-soft); }
-  .for-np { background: var(--deep) url(brand/drawings/pattern-deep.jpg) center / cover; }
-  .for-np .wrap { display: grid; grid-template-columns: 1fr auto; gap: 64px; align-items: center; }
-  .for-np .seal { width: 192px; height: 192px; transform: rotate(-8deg); }
-  .for-np .actions { margin-top: 32px; }
-  @media (max-width: 820px) {
-    /* Phones: the photo sits on top and the words go below it, so nothing covers a face */
-    .hero { display: block; min-height: 0; }
-    .hero > img { position: relative; height: 360px; object-position: 30% 25%; }
-    .hero .fade { display: none; }
-    .hero .words { width: 100%; padding: 32px 0 48px; }
-    .np-featured, .gets, .for-np .wrap { grid-template-columns: 1fr; }
-    .np-side { padding: 32px 0 0; }
-    .np-featured .photo { min-height: 360px; }
-    .np-grid { grid-template-columns: 1fr; }
-    .np-empty { flex-direction: column; align-items: flex-start; }
-    .for-np .seal { width: 128px; height: 128px; }
-  }
-</style>
+<link rel="stylesheet" href="css/home-night.css?v=20261129d">
 </head>
-<body>
+<body class="home-night" data-theme="night">
+<!-- covergiving.com, the donor side, in the "Night" look (Tanner picked it, Nov 29, 2026): a scroll story on
+     deep moss. The nonprofits list is live (js/home-nonprofits.js); the scroll scenes run in js/home-motion.js. -->
 
 <nav class="nav split"><div class="wrap">
-  <a class="logo" href="index.html"><img src="brand/logo.png" alt="Cover"></a>
+  <a class="logo" href="index.html"><img src="brand/logo-cream.png" alt="Cover"></a>
   <div class="links"><a href="index.html#nonprofits">Find someone to sponsor</a><a href="index.html#how">How it works</a><a href="gifts.html">My sponsorships</a></div>
   <div class="right"><a class="bridge" href="nonprofits.html">For nonprofits</a><a class="btn btn-moss" href="gifts.html">Sign in</a><button class="menu-btn" type="button" aria-expanded="false" aria-controls="phone-menu">Menu</button></div>
 </div></nav>
 <div class="phone-menu" id="phone-menu"><a href="index.html#nonprofits">Find someone to sponsor</a><a href="index.html#how">How it works</a><a href="gifts.html">My sponsorships</a><a class="btn btn-moss" href="gifts.html">Sign in</a><a class="bridge" href="nonprofits.html">For nonprofits</a></div>
 
-<header class="photo dark hero">
-  <img src="photos/lucky-pup/falkor-hook.jpg" alt="Falkor, a dog at Lucky Pup Rescue">
-  <div class="fade"></div>
-  <div class="wrap inner"><div class="words">
-    <span class="label">Cover what you love</span>
-    <h1>Sponsor a <span class="accent">local nonprofit.</span></h1>
-    <p class="lead">Pick a dog, a program or a room at a nonprofit near you. Give monthly, any amount, and get photos and news from the one you follow.</p>
-    <div class="actions">
-      <a class="btn btn-cream" href="#nonprofits">See the nonprofits <img src="brand/drawings/arrow-moss.png" alt=""></a>
-      <a class="btn btn-line" href="#how">How it works</a>
-    </div>
-    <p class="note">Every gift goes straight to the nonprofit.</p>
-  </div></div>
-</header>
-
-<section id="nonprofits">
+<main>
+<section class="hero" id="top">
+  <canvas aria-hidden="true"></canvas>
   <div class="wrap">
-    <span class="label">On Cover now</span>
-    <h2>Pick a nonprofit <span class="accent">to sponsor.</span></h2>
+    <span class="label" data-reveal>Cover what you love</span>
+    <h1 class="mega words">Sponsor a <span class="accent">local nonprofit.</span></h1>
+    <div class="row">
+      <p class="lead" data-reveal style="--d:.5s">Pick a dog, a program or a room at a nonprofit near you. Give any amount, and get photos and news from the one you follow.</p>
+      <div class="ctas" data-reveal style="--d:.65s">
+        <a class="btn btn-solid" href="#nonprofits">Find someone to sponsor <img src="brand/drawings/arrow-moss.png" alt=""></a>
+        <a class="btn btn-line" href="#how">How it works</a>
+      </div>
+    </div>
+    <div class="facts-line" data-reveal style="--d:.8s"><span><b>Any amount</b>from $5</span><span><b>Straight</b>to the nonprofit</span><span><b>Cancel</b>anytime</span></div>
+  </div>
+</section>
+
+<section class="scene scene-field" aria-label="Why sponsor">
+  <div class="stage">
+    <canvas aria-hidden="true"></canvas>
+    <img class="mark" src="brand/mark-cream.png" alt="">
+    <div class="shade"></div>
+    <div class="scene-copy">
+      <div class="wrap">
+        <div class="steps">
+          <div class="step on"><h2 class="h2">Every heart here is <span class="accent">a dog waiting.</span></h2><p>At a rescue near you, each one needs food, a vet and a warm place to wait for a home.</p></div>
+          <div class="step"><h2 class="h2">You pick <span class="accent">one.</span></h2><p>Choose who you'd like to follow. Their photos and news come straight to you.</p></div>
+          <div class="step"><h2 class="h2">Your gift <span class="accent">covers them all.</span></h2><p>Every gift goes into one fund for everyone the nonprofit cares for. The one you pick is who you hear about.</p></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="scene scene-card" id="how" aria-label="How it works">
+  <div class="stage">
+    <div class="wrap">
+      <div>
+        <span class="label">How it works</span>
+        <h2 class="h2">Three steps, <span class="accent">about a minute.</span></h2>
+        <p class="mobile-step"></p>
+        <ol class="ticks">
+          <li><b>01</b><div><strong>Pick one.</strong><span>Choose a dog, a program or a room to follow.</span></div></li>
+          <li><b>02</b><div><strong>Choose your gift.</strong><span>Any amount from $5, monthly or one time. For you, or as a gift.</span></div></li>
+          <li><b>03</b><div><strong>Get the updates.</strong><span>A photo certificate right away, then photos and news from the nonprofit.</span></div></li>
+        </ol>
+      </div>
+      <div class="pcard">
+        <span class="example-tag">Example</span>
+        <div class="ph"><img src="photos/dog-smile.jpg" alt="An example dog"></div>
+        <div class="bd">
+          <div class="piece p2"><h3>Meet Bella</h3><p class="tag">An example of a sponsor page</p>
+            <div class="chips"><span>Any amount</span><span>Sponsor a dog</span></div></div>
+          <div class="piece p3"><div class="give"><b>Any amount</b><span>monthly or one time</span></div></div>
+          <div class="piece p4"><a class="go" href="#nonprofits">Find someone to sponsor</a></div>
+        </div>
+        <img class="seal" src="brand/drawings/seal.png" alt="">
+        <div class="note">Your certificate is on its way</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="updates">
+  <div class="wrap">
+    <div>
+      <span class="label" data-reveal>What you get</span>
+      <h2 class="h2 words">More than <span class="accent">a thank-you.</span></h2>
+      <p class="lead" data-reveal style="--d:.3s;margin-top:24px">A photo certificate to keep, then photos and news about the one you follow, right in your inbox. If your dog is adopted, you get a note and the chance to pick someone new.</p>
+      <p class="small" data-reveal style="--d:.45s;margin-top:24px">Change or cancel anytime on <a href="gifts.html">My sponsorships</a>.</p>
+    </div>
+    <div class="phone" aria-label="An example inbox">
+      <span class="example-tag">Example</span>
+      <div class="screen">
+        <div class="bar"><span>9:41</span><span>Mail</span></div>
+        <div class="inbox">Inbox</div>
+        <div class="mail new" style="--d:.9s"><div class="av"><img src="photos/dog-smile.jpg" alt=""></div><div><b>Harbor Paws Rescue</b><span class="sub">New photos of Bella</span><span class="pre">Photos and news from Harbor Paws Rescue.</span></div></div>
+        <div class="mail" style="--d:.5s"><div class="av"><img src="photos/dog-looking.jpg" alt=""></div><div><b>Harbor Paws Rescue</b><span class="sub">Your certificate: Bella</span><span class="pre">You're Bella's sponsor. Here's your photo certificate to keep or print.</span></div></div>
+        <div class="mail" style="--d:.2s"><div class="av"><img src="photos/hug-dog.jpg" alt=""></div><div><b>Harbor Paws Rescue</b><span class="sub">Welcome to Bella's team</span><span class="pre">Thank you for sponsoring. Here's what happens next.</span></div></div>
+        <div class="open-mail"><img src="photos/dog-harness.jpg" alt=""><p><b>New photos of Bella</b>From Harbor Paws Rescue</p></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="scene money" aria-label="Where your money goes">
+  <div class="stage">
+    <div class="wrap">
+      <span class="label">Where your money goes</span>
+      <h2 class="h2">Straight to <span class="accent">the nonprofit.</span></h2>
+      <div class="flow">
+        <svg viewBox="0 0 1200 140" preserveAspectRatio="none" aria-hidden="true">
+          <path class="track" d="M8 70 C 220 70, 330 18, 600 70 S 990 122, 1192 70"/>
+          <path class="pen" d="M8 70 C 220 70, 330 18, 600 70 S 990 122, 1192 70"/>
+        </svg>
+        <span class="dot" style="left:0"></span><span class="dot" style="left:50%"></span><span class="dot" style="left:100%"></span>
+        <span class="traveler" aria-hidden="true"></span>
+        <div class="nodes">
+          <div><b>You</b><span>Any amount you choose</span></div>
+          <div><b>The nonprofit</b><span>Into their own account, through Stripe</span></div>
+          <div><b>Everyone they help</b><span>One fund for all of them</span></div>
+        </div>
+      </div>
+      <p class="money-note">Cover never holds donated money. Your card's processing fee applies, and Cover's own fee is off during the pilot.</p>
+    </div>
+  </div>
+</section>
+
+<section class="now" id="nonprofits">
+  <div class="wrap">
+    <div class="head">
+      <div><span class="label" data-reveal>On Cover now</span><h2 class="h2 words">Pick a nonprofit <span class="accent">to sponsor.</span></h2></div>
+      <p class="small" data-reveal style="--d:.3s">More nonprofits are setting up their pages now.</p>
+    </div>
     <div id="np-list"></div>
     <!-- Shown only when no nonprofit is live yet (js/home-nonprofits.js) -->
     <div class="np-empty" id="np-empty" hidden>
-      <img src="brand/drawings/covered-heart.png" alt="">
+      <img src="brand/drawings/covered-heart-cream.png" alt="">
       <div>
         <p>The first nonprofits are getting their pages ready now. Check back soon to sponsor one.</p>
-        <a class="textlink" href="nonprofits.html">Run a nonprofit? Be one of the first <img src="brand/drawings/arrow-moss.png" alt=""></a>
+        <a class="textlink" href="nonprofits.html">Run a nonprofit? Be one of the first <img src="brand/drawings/arrow-cream.png" alt=""></a>
       </div>
     </div>
   </div>
 </section>
 
-<section class="dark" id="how">
+<section class="faq">
   <div class="wrap">
-    <span class="label">How it works</span>
-    <h2>Three steps, <span class="accent">about a minute.</span></h2>
-    <div class="cols steps">
-      <div><span class="n">01</span><h3>Pick one.</h3><p>Choose a dog, a program or a room to follow.</p></div>
-      <div><span class="n">02</span><h3>Give monthly.</h3><p>Any amount from $5, monthly or one time. For you, or as a gift.</p></div>
-      <div><span class="n">03</span><h3>Get updates.</h3><p>A photo certificate right away, then photos and news from the nonprofit.</p></div>
+    <div><span class="label" data-reveal>Questions</span><h2 class="h2 words">Good <span class="accent">to know.</span></h2></div>
+    <div data-reveal>
+      <details open><summary>Does my money only go to the one I pick?</summary><p>No, and that's on purpose. Every gift goes into one fund for everyone the nonprofit cares for, so no one is left out. The one you pick is who you hear about.</p></details>
+      <details><summary>How much do I give?</summary><p>Any amount from $5, monthly or one time. Change it or cancel anytime on My sponsorships.</p></details>
+      <details><summary>What happens when my dog is adopted?</summary><p>You get a note the day they go home, and the chance to pick someone new. Your gift keeps helping the ones still waiting.</p></details>
+      <details><summary>Can a business sponsor?</summary><p>Yes. At checkout, tick "I'm giving as a business" and add your business name.</p></details>
     </div>
   </div>
 </section>
 
-<section>
-  <div class="wrap gets">
-    <div>
-      <span class="label">What you get</span>
-      <h2>More than <span class="accent">a thank-you.</span></h2>
-      <ul class="ticks">
-        <li><img src="brand/drawings/check-moss.png" alt="">A photo certificate to keep or print</li>
-        <li><img src="brand/drawings/check-moss.png" alt="">Photo updates and news about the one you follow</li>
-        <li><img src="brand/drawings/check-moss.png" alt="">A note if your dog is adopted or your program wraps up, and the chance to pick someone new</li>
-        <li><img src="brand/drawings/check-moss.png" alt="">Change or cancel anytime on <a href="gifts.html">My sponsorships</a></li>
-      </ul>
-      <div class="money">
-        <h3>Where your money goes</h3>
-        <p>Straight to the nonprofit. Cover never holds donated money. Every gift goes into one fund for everyone the nonprofit cares for, and the one you pick is who you hear about.</p>
-      </div>
-    </div>
-    <img src="photos/lucky-pup/becky.jpg" alt="Becky, a dog at Lucky Pup Rescue" loading="lazy">
-  </div>
-</section>
-
-<section class="dark for-np">
+<section class="close">
   <div class="wrap">
-    <div>
-      <span class="label">For nonprofits</span>
-      <h2>Run a nonprofit? <span class="accent">Get a free page.</span></h2>
-      <p class="lead" style="margin-top:24px">Cover gives your nonprofit a monthly sponsor page, and we set it up with you. Free during the pilot, and every gift goes straight to you.</p>
-      <div class="actions">
-        <a class="btn btn-cream" href="nonprofits.html">See how it works <img src="brand/drawings/arrow-moss.png" alt=""></a>
-        <a class="btn btn-line" href="signin.html">Create your free page</a>
-      </div>
-    </div>
-    <img class="seal" src="brand/drawings/seal.png" alt="Cover what you love">
+    <h2 class="mega words">Find someone <span class="accent">to cover.</span></h2>
+    <div class="ctas" data-reveal style="--d:.4s"><a class="btn btn-solid" href="#nonprofits">Find someone to sponsor <img src="brand/drawings/arrow-moss.png" alt=""></a><a class="btn btn-line" href="#how">How it works</a></div>
+    <div class="np-bridge" data-reveal><span>Run a nonprofit? Get a free monthly sponsor page, and we set it up with you.</span><a href="nonprofits.html">Cover for nonprofits</a></div>
   </div>
+  <div class="giant"><img src="brand/logo-cream-large.png" alt=""></div>
+  <div class="wrap"><div class="foot"><span>Cover. Monthly sponsors for local nonprofits.</span><nav><a href="index.html#nonprofits">Find someone to sponsor</a><a href="gifts.html">My sponsorships</a><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a><a href="nonprofits.html">For nonprofits</a></nav></div></div>
 </section>
+</main>
 
-<footer class="dark footer"><div class="wrap">
-  <img src="brand/logo-cream.png" alt="Cover">
-  <div><a href="index.html#nonprofits">Find someone to sponsor</a><a href="gifts.html">My sponsorships</a><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a><a href="nonprofits.html">Run a nonprofit? Cover for nonprofits</a></div>
-</div></footer>
-
-<script type="module" src="js/home-nonprofits.js"></script>
+<script src="js/home-motion.js?v=20261129a"></script>
+<script type="module" src="js/home-nonprofits.js?v=20261129a"></script>
 <script>
   // If a sign-in link lands on the homepage instead of the dashboard, finish signing in there.
   if (/access_token=|error_description=/.test(location.hash) || /[?&]code=/.test(location.search)) {
