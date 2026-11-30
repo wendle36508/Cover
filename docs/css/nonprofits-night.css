@@ -27,7 +27,7 @@ body.home-night .nav .signin:hover { color: var(--cream); }
 .stat-dots span.on { background: var(--light-sage); }
 
 /* ---------- your sponsor page builds itself on a phone ---------- */
-.scene-page { height: 300vh; background: var(--bg-2); }
+.scene-page { height: 300vh; background: var(--bg); }
 .scene-page .stage .wrap { height: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 64px; align-items: center; padding-top: 76px; }
 .mini { width: 320px; height: min(640px, 76vh); border: 1px solid var(--rule); background: #1E2518; padding: 12px; justify-self: center; position: relative; }
 .mini .screen { height: 100%; background: var(--cream); color: var(--ink); overflow: hidden; position: relative; }
@@ -71,7 +71,7 @@ body.home-night .nav .signin:hover { color: var(--cream); }
 .plain-ticks li::before { content: ""; position: absolute; left: 0; top: 21px; width: 12px; height: 11px; background: var(--light-sage); clip-path: url(#heart-clip); }
 
 /* ---------- money in, and businesses ---------- */
-.monthly { padding: 140px 0; background: var(--bg-2); }
+.monthly { padding: 140px 0; background: var(--bg); }
 .monthly .wrap { display: grid; grid-template-columns: 1.1fr 1fr; gap: 80px; align-items: center; }
 .chart-ui { background: var(--card); border: 1px solid var(--rule); padding: 28px; position: relative; }
 .chart-ui .head { display: flex; justify-content: space-between; align-items: baseline; }
@@ -103,7 +103,7 @@ body.home-night .nav .signin:hover { color: var(--cream); }
 .also { margin-top: 28px; color: var(--fg-soft); }
 
 /* ---------- the quote ---------- */
-.quote { padding: 170px 0; background: var(--deep); text-align: left; }
+.quote { padding: 170px 0; background: var(--bg); text-align: left; }
 .quote blockquote { font-family: "Space Grotesk", sans-serif; font-weight: 700; font-size: clamp(34px, 4.6vw, 64px); line-height: 1.08; letter-spacing: -0.03em; max-width: 18em; color: var(--cream); }
 .quote cite { display: block; margin-top: 32px; font-style: normal; color: var(--light-sage); font-weight: 600; }
 
