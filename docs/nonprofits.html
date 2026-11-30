@@ -5,197 +5,192 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Cover for nonprofits | Monthly sponsors for your work</title>
 <meta name="description" content="Cover gives any nonprofit a sponsor page people want to join: supporters pick something real to follow and give monthly.">
+<meta name="theme-color" content="#26301D">
 <link rel="icon" href="brand/icon-32.png" type="image/png" sizes="32x32"><link rel="apple-touch-icon" href="brand/icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,600&family=Fraunces:ital,opsz,wght,SOFT@1,144,460,100&family=Space+Grotesk:wght@700&display=swap">
 <link rel="stylesheet" href="css/brand.css?v=20261125d">
-<style>
-  .hero { min-height: 680px; display: flex; align-items: center; }
-  .hero > img { object-position: 20% 30%; }
-  .hero .inner { width: 100%; }
-  .hero .words { margin-left: auto; width: 46%; padding: 96px 0; }
-  .hero h1 { margin-bottom: 24px; }
-  .hero .lead { margin-bottom: 32px; }
-  .actions { display: flex; gap: 16px; flex-wrap: wrap; }
-  .hero .note { margin-top: 24px; font-size: 14px; }
-
-
-  .stats { grid-template-columns: repeat(3, 1fr); margin-top: 64px; }
-  .how { display: grid; grid-template-columns: 1fr 1fr; gap: 64px; align-items: center; }
-  .how > img { width: 100%; aspect-ratio: 4 / 5; object-fit: cover; object-position: 50% 30%; }
-  .ticks { list-style: none; margin-top: 32px; border-top: 1px solid var(--line); }
-  .ticks li { display: flex; gap: 16px; align-items: flex-start; padding: 16px 0; border-bottom: 1px solid var(--line); }
-  .ticks img { width: 24px; height: auto; flex: none; margin-top: 2px; }
-  .steps { grid-template-columns: repeat(3, 1fr); margin-top: 64px; }
-  .steps .n { font-size: 14px; color: var(--moss); font-weight: 600; margin-bottom: 8px; display: block; }
-  .steps h3 { font-size: 32px; margin-bottom: 8px; }
-  .steps p { color: var(--ink-soft); }
-  .gets { grid-template-columns: 1fr 1fr; margin-top: 64px; }
-  .gets h3 { font-size: 32px; margin-bottom: 16px; }
-  .gets p { color: var(--ink-soft); }
-  .kinds { grid-template-columns: repeat(3, 1fr); margin-top: 64px; }
-  .kind > img { height: 96px; width: auto; margin-bottom: 24px; }
-  .kind h3 { margin-bottom: 8px; }
-  .kind p { color: var(--cream-soft); font-size: 15px; margin-bottom: 16px; }
-  .also { margin-top: 48px; color: var(--ink-soft); }
-  .quote blockquote { font-family: "Space Grotesk", sans-serif; font-weight: 700; letter-spacing: -0.018em; font-size: 40px; line-height: 1.2; max-width: 24em; }
-  .quote cite { display: block; margin-top: 32px; font-style: normal; color: var(--ink-soft); }
-  .pilot { background: var(--deep) url(brand/drawings/pattern-deep.jpg) center / cover; }
-  .pilot .wrap { display: grid; grid-template-columns: 1fr auto; gap: 64px; align-items: center; }
-  .pilot .seal { width: 192px; height: 192px; transform: rotate(-8deg); }
-  .pilot .actions { margin-top: 32px; }
-  .pilot .small a { color: var(--cream); }
-  @media (max-width: 820px) {
-    /* Phones: the photo sits on top and the words go below it, so nothing covers a face */
-    .hero { display: block; min-height: 0; }
-    .hero > img { position: relative; height: 360px; object-position: 30% 25%; }
-    .hero .fade { display: none; }
-    .hero .words { width: 100%; padding: 32px 0 48px; }
-    .how, .pilot .wrap { grid-template-columns: 1fr; }
-    .quote blockquote { font-size: 28px; }
-    .pilot .seal { width: 128px; height: 128px; }
-  }
-</style>
+<link rel="stylesheet" href="css/home-night.css?v=20261129e">
+<link rel="stylesheet" href="css/nonprofits-night.css?v=20261129a">
 </head>
-<body>
+<body class="home-night" data-theme="night">
+<!-- covergiving.com/nonprofits, the nonprofit side, in the "Night" look (Nov 29, 2026): the pitch to nonprofits
+     as a scroll story. Shared look and motion: css/home-night.css, js/home-motion.js. This page's scenes:
+     css/nonprofits-night.css, js/nonprofits-motion.js. Demos use made-up nonprofits and are marked Example. -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <clipPath id="heart-clip" clipPathUnits="objectBoundingBox"><path d="M0.5 1 C0.38 0.84 0 0.62 0 0.35 C0 0.14 0.17 0 0.34 0 C0.44 0 0.5 0.1 0.5 0.21 C0.5 0.1 0.56 0 0.66 0 C0.83 0 1 0.14 1 0.35 C1 0.62 0.62 0.84 0.5 1 Z"/></clipPath>
+  <linearGradient id="chart-fade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#B4BE93" stop-opacity=".28"/><stop offset="1" stop-color="#B4BE93" stop-opacity="0"/></linearGradient>
+</defs></svg>
 
 <nav class="nav split"><div class="wrap">
-  <a class="logo" href="nonprofits.html"><img src="brand/logo.png" alt="Cover"><span class="np-tag">for nonprofits</span></a>
+  <a class="logo" href="nonprofits.html"><img src="brand/logo-cream.png" alt="Cover"><span class="np-tag">for nonprofits</span></a>
   <div class="links"><a href="nonprofits.html#how">How it works</a><a href="nonprofits.html#any">Who it's for</a><a href="nonprofits.html#pricing">Pricing</a></div>
   <div class="right"><a class="signin" href="signin.html">Owner sign-in</a><a class="btn btn-moss" href="signin.html">Create your free page</a><button class="menu-btn" type="button" aria-expanded="false" aria-controls="phone-menu">Menu</button></div>
 </div></nav>
 <div class="phone-menu" id="phone-menu"><a href="nonprofits.html#how">How it works</a><a href="nonprofits.html#any">Who it's for</a><a href="nonprofits.html#pricing">Pricing</a><a href="signin.html">Owner sign-in</a><a class="btn btn-moss" href="signin.html">Create your free page</a></div>
 
-<header class="photo dark hero">
-  <img src="photos/lucky-pup/falkor-hook.jpg" alt="Falkor, a dog at Lucky Pup Rescue">
-  <div class="fade"></div>
-  <div class="wrap inner"><div class="words">
-    <span class="label">For nonprofits</span>
-    <h1>Monthly sponsors for <span class="accent">the work you do.</span></h1>
-    <p class="lead">Cover gives your nonprofit a sponsor page people want to join. Supporters pick something real to follow, give monthly, and get updates from you.</p>
-    <div class="actions">
-      <a class="btn btn-cream" href="#pilot">Join the pilot <img src="brand/drawings/arrow-moss.png" alt=""></a>
-      <a class="btn btn-line" href="#how">See how it works</a>
-    </div>
-    <p class="note">Free during the pilot. Donations go straight to your nonprofit.</p>
-  </div></div>
-</header>
-
-
-<section class="dark">
+<main>
+<section class="hero" id="top">
+  <canvas aria-hidden="true"></canvas>
   <div class="wrap">
-    <span class="label">The problem</span>
-    <h2 style="max-width:18em">Most nonprofits <span class="accent">can't cover</span> what it costs to keep going.</h2>
-    <div class="cols stats">
-      <div><div class="num big">36%</div><p>of US nonprofits ran a deficit in 2024, the most in 10 years of the survey.</p></div>
-      <div><div class="num big">52%</div><p>had three months of cash or less on hand.</p></div>
-      <div><div class="num big">81%</div><p>say raising money that covers their full costs is a challenge.</p></div>
+    <span class="label" data-reveal>For nonprofits</span>
+    <h1 class="mega words">Monthly sponsors for <span class="accent">the work you do.</span></h1>
+    <div class="row">
+      <p class="lead" data-reveal style="--d:.5s">Cover gives your nonprofit a sponsor page people want to join. Supporters pick something real to follow, give monthly, and get updates from you.</p>
+      <div class="ctas" data-reveal style="--d:.65s">
+        <a class="btn btn-solid" href="signin.html">Join the pilot <img src="brand/drawings/arrow-moss.png" alt=""></a>
+        <a class="btn btn-line" href="#how">See how it works</a>
+      </div>
     </div>
-    <p class="small" style="margin-top:48px">Source: Nonprofit Finance Fund, 2025 State of the Nonprofit Sector Survey (2,206 nonprofits).</p>
+    <div class="facts-line" data-reveal style="--d:.8s"><span><b>Free</b>during the pilot</span><span><b>Straight</b>to your nonprofit's own account</span><span><b>Live</b>in an afternoon</span></div>
   </div>
 </section>
 
-<section id="how">
-  <div class="wrap">
-    <div class="how">
+<section class="scene scene-problem" aria-label="The problem">
+  <div class="stage">
+    <div class="wrap">
+      <div>
+        <span class="label">The problem</span>
+        <h2 class="h2">Most nonprofits can't cover <span class="accent">what it costs.</span></h2>
+        <div class="big-stat" style="margin-top:28px"><b>0</b><small>%</small></div>
+        <div class="stat-text">
+          <p class="on">of US nonprofits ran a deficit in 2024, the most in 10 years of the survey.</p>
+          <p>had three months of cash or less on hand.</p>
+          <p>say raising money that covers their full costs is a challenge.</p>
+        </div>
+        <div class="stat-dots"><span class="on"></span><span></span><span></span></div>
+        <p class="stat-source">Source: Nonprofit Finance Fund, 2025 State of the Nonprofit Sector Survey (2,206 nonprofits).</p>
+      </div>
+      <div class="waffle" aria-hidden="true"></div>
+    </div>
+  </div>
+</section>
+
+<section class="scene scene-page" id="how" aria-label="Your sponsor page">
+  <div class="stage">
+    <div class="wrap">
       <div>
         <span class="label">Your sponsor page</span>
-        <h2>Give people something <span class="accent">real to sponsor.</span></h2>
-        <p class="lead" style="margin-top:24px">A homework room, a pantry night, a dog waiting for a home. You choose what supporters follow, and every gift still goes into your general fund.</p>
-        <ul class="ticks">
-          <li><img src="brand/drawings/check-moss.png" alt="">Live in an afternoon, on your own link</li>
-          <li><img src="brand/drawings/check-moss.png" alt="">Shows who's waiting longest first, so attention spreads out</li>
-          <li><img src="brand/drawings/check-moss.png" alt="">Gifts go straight to your nonprofit's own account</li>
-        </ul>
+        <h2 class="h2">Give people something <span class="accent">real to sponsor.</span></h2>
+        <p class="lead" style="margin-top:20px">A homework room, a pantry night, a dog waiting for a home. You choose what supporters follow, and every gift still goes into your general fund.</p>
+        <ol class="ticks">
+          <li><div><strong>Live in an afternoon, on your own link.</strong></div></li>
+          <li><div><strong>Shows who's waiting longest first,</strong><span>so attention spreads out.</span></div></li>
+          <li><div><strong>Gifts go straight to your nonprofit's own account.</strong></div></li>
+        </ol>
       </div>
-      <img src="photos/lucky-pup/dazzle.jpg" alt="Dazzle, a dog at Lucky Pup Rescue">
-    </div>
-    <div class="cols steps">
-      <div><span class="n">01</span><h3>Follow.</h3><p>Supporters pick a dog, a program or a room to follow.</p></div>
-      <div><span class="n">02</span><h3>Give monthly.</h3><p>Any amount, monthly or one time. Cancel anytime.</p></div>
-      <div><span class="n">03</span><h3>Get updates.</h3><p>A photo certificate right away, then photos and news from you.</p></div>
-    </div>
-  </div>
-</section>
-
-<hr class="rule">
-
-<section>
-  <div class="wrap">
-    <span class="label">What you get</span>
-    <h2>Keep sponsors close <span class="accent">without extra work.</span></h2>
-    <div class="cols gets">
-      <div id="donors">
-        <h3>Updates in one click.</h3>
-        <p>Post a photo and a line about a dog or a program. Cover emails it to everyone following, and tells them when something wraps up so they can pick someone new.</p>
-        <ul class="ticks">
-          <li><img src="brand/drawings/check-moss.png" alt="">No newsletters to write</li>
-          <li><img src="brand/drawings/check-moss.png" alt="">An adoption or a full shelf becomes good news to share</li>
-          <li><img src="brand/drawings/check-moss.png" alt="">A reminder from Cover before each update is due</li>
-        </ul>
-      </div>
-      <div id="businesses">
-        <h3>Local businesses too.</h3>
-        <p>Businesses can sponsor and get thanked where their customers can see it. You see every sponsor, person or business, in one simple list.</p>
-        <ul class="ticks">
-          <li><img src="brand/drawings/check-moss.png" alt="">Business names shown on your page</li>
-          <li><img src="brand/drawings/check-moss.png" alt="">A thank-you wall for sponsors who say yes</li>
-          <li><img src="brand/drawings/check-moss.png" alt="">Know what's coming in each month</li>
-        </ul>
+      <div class="mini">
+        <span class="example-tag">Example</span>
+        <div class="screen">
+          <div class="top"><i>HP</i>Harbor Paws Rescue<em>Sponsor a dog</em></div>
+          <div class="heroblk"><b>Sponsor <span>a dog.</span></b><small>Any amount, monthly or one time.</small></div>
+          <div class="grid">
+            <div class="dogc"><img src="photos/dog-smile.jpg" alt=""><span>Bella</span></div>
+            <div class="dogc"><img src="photos/dog-brindle.jpg" alt=""><span>Moose</span></div>
+            <div class="dogc"><img src="photos/dog-puppy.jpg" alt=""><span>Pepper</span></div>
+            <div class="dogc"><img src="photos/dog-harness.jpg" alt=""><span>Juno</span></div>
+          </div>
+          <div class="toast">Sarah sponsored Bella</div>
+        </div>
       </div>
     </div>
   </div>
 </section>
 
-<section class="dark" id="any">
+<section class="oneclick">
   <div class="wrap">
-    <span class="label">One page, any mission</span>
-    <h2>Built for what your nonprofit <span class="accent">does every day.</span></h2>
-    <div class="cols kinds">
-      <div class="kind"><img src="brand/drawings/covered-bowl-cream.png" alt=""><h3>Animal rescue</h3><p>Supporters follow one dog or cat until the day it's adopted.</p><a class="textlink" href="sponsor.html?org=rescue">See a sample page <img src="brand/drawings/arrow-cream.png" alt=""></a></div>
-      <div class="kind"><img src="brand/drawings/covered-book-cream.png" alt=""><h3>Youth program</h3><p>Supporters follow rooms like Homework Help or the Art Studio.</p><a class="textlink" href="sponsor.html?org=youth">See a sample page <img src="brand/drawings/arrow-cream.png" alt=""></a></div>
-      <div class="kind"><img src="brand/drawings/covered-apple-cream.png" alt=""><h3>Food pantry</h3><p>Supporters follow programs like Family Night or the produce table.</p><a class="textlink" href="sponsor.html?org=pantry">See a sample page <img src="brand/drawings/arrow-cream.png" alt=""></a></div>
+    <div>
+      <span class="label" data-reveal>What you get</span>
+      <h2 class="h2 words">Updates <span class="accent">in one click.</span></h2>
+      <p class="lead" data-reveal style="--d:.3s;margin-top:24px">Post a photo and a line about a dog or a program. Cover emails it to everyone following, and tells them when something wraps up so they can pick someone new.</p>
+      <ul class="plain-ticks" data-reveal style="--d:.45s">
+        <li>No newsletters to write</li>
+        <li>An adoption or a full shelf becomes good news to share</li>
+        <li>A reminder from Cover before each update is due</li>
+      </ul>
     </div>
-    <p class="also" style="color:var(--cream-soft)">Also a fit for shelters, libraries, clinics, arts groups, community gardens and more.</p>
+    <div class="panel-ui" data-reveal>
+      <span class="example-tag">Example</span>
+      <div class="who"><img src="photos/dog-smile.jpg" alt=""><div><b>Post an update about Bella</b><span>It goes to Bella's sponsors by email.</span></div></div>
+      <div class="box"><span class="text" data-text="Bella went home today! Thank you for being in her corner."></span><span class="caret"></span></div>
+      <div class="send"><span class="btnlike">Send update</span><span class="sent">Sent to Bella's sponsors</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="monthly">
+  <div class="wrap">
+    <div class="chart-ui" data-reveal>
+      <span class="example-tag">Example</span>
+      <div class="head"><b>Money in</b><span>$260 this month</span></div>
+      <svg viewBox="0 0 600 220" aria-label="An example chart of money coming in each month, rising over a year">
+        <line class="grid-l" x1="30" x2="580" y1="200" y2="200"/><line class="grid-l" x1="30" x2="580" y1="140" y2="140"/><line class="grid-l" x1="30" x2="580" y1="80" y2="80"/><line class="grid-l" x1="30" x2="580" y1="20" y2="20"/>
+        <path class="area" d="M30 200 L30 176 L80 164 L130 155 L180 146 L230 134 L280 122 L330 110 L380 98 L430 86 L480 71 L530 56 L580 44 L580 200 Z"/>
+        <path class="line" d="M30 176 L80 164 L130 155 L180 146 L230 134 L280 122 L330 110 L380 98 L430 86 L480 71 L530 56 L580 44"/>
+        <text class="lbl" x="30" y="218">Jan</text><text class="lbl" x="280" y="218" text-anchor="middle">Jun</text><text class="lbl" x="580" y="218" text-anchor="end">Dec</text>
+      </svg>
+      <div class="rows"><div><span>Monthly sponsors</span><b>18</b></div><div><span>Businesses</span><b>2</b></div><div><span>One-time gifts this month</span><b>$45</b></div></div>
+    </div>
+    <div>
+      <span class="label" data-reveal>Local businesses too</span>
+      <h2 class="h2 words">Know what's coming <span class="accent">each month.</span></h2>
+      <p class="lead" data-reveal style="--d:.3s;margin-top:24px">Businesses can sponsor and get thanked where their customers can see it. You see every sponsor, person or business, in one simple list.</p>
+      <ul class="plain-ticks" data-reveal style="--d:.45s">
+        <li>Business names shown on your page</li>
+        <li>A thank-you wall for sponsors who say yes</li>
+        <li>Know what's coming in each month</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="mission" id="any">
+  <div class="wrap">
+    <span class="label" data-reveal>One page, any mission</span>
+    <h2 class="h2 words">Built for what your nonprofit <span class="accent">does every day.</span></h2>
+    <div class="kinds">
+      <a class="kind" href="sponsor.html?org=rescue" data-reveal><div class="pic"><img src="photos/dog-smile.jpg" alt="" loading="lazy"></div><div class="kind-words"><h3>Animal rescue</h3><p>Supporters follow one dog or cat until the day it's adopted.</p><span class="go">See a sample page <img src="brand/drawings/arrow-cream.png" alt=""></span></div></a>
+      <a class="kind" href="sponsor.html?org=youth" data-reveal style="--d:.12s"><div class="pic"><img src="photos/youth-painting.jpg" alt="" loading="lazy"></div><div class="kind-words"><h3>Youth program</h3><p>Supporters follow rooms like Homework Help or the Art Studio.</p><span class="go">See a sample page <img src="brand/drawings/arrow-cream.png" alt=""></span></div></a>
+      <a class="kind" href="sponsor.html?org=pantry" data-reveal style="--d:.24s"><div class="pic"><img src="photos/pantry-basket.jpg" alt="" loading="lazy"></div><div class="kind-words"><h3>Food pantry</h3><p>Supporters follow programs like Family Night or the produce table.</p><span class="go">See a sample page <img src="brand/drawings/arrow-cream.png" alt=""></span></div></a>
+    </div>
+    <p class="also" data-reveal>Also a fit for shelters, libraries, clinics, arts groups, community gardens and more.</p>
   </div>
 </section>
 
 <section class="quote">
   <div class="wrap">
-    <blockquote>“We ask nonprofits to take on the world's hardest problems, then leave them wondering how they'll pay <span class="accent">next month’s rent.</span>”</blockquote>
-    <cite>Tanner Wendle, founder of Cover</cite>
+    <blockquote class="words">“We ask nonprofits to take on the world’s hardest problems, then leave them wondering how they’ll pay next month’s rent.”</blockquote>
+    <cite data-reveal style="--d:.6s">Tanner Wendle, founder of Cover</cite>
   </div>
 </section>
 
 <section id="pricing">
   <div class="wrap">
-    <span class="label">Pricing</span>
-    <h2>Free during <span class="accent">the pilot.</span></h2>
-    <p class="lead" style="margin-top:16px">Donations go straight to your nonprofit's own account through Stripe. Cover never holds the money.</p>
-  </div>
-</section>
-
-<section class="dark pilot" id="pilot">
-  <div class="wrap">
     <div>
-      <span class="label">Pilot</span>
-      <h2>Be one of our <span class="accent">first nonprofits.</span></h2>
-      <p class="lead" style="margin-top:24px">We're setting up a small group of nonprofits by hand this winter. It's free, and we'll build your page with you.</p>
-      <div class="actions">
-        <a class="btn btn-cream" href="signin.html">Create your free page <img src="brand/drawings/arrow-moss.png" alt=""></a>
-        <a class="btn btn-line" href="mailto:hello@covergiving.com">Email us first</a>
-      </div>
-      <p class="small" style="margin-top:24px">Sign in with your work email and set up your page in a few minutes. Questions? <a href="mailto:hello@covergiving.com">hello@covergiving.com</a></p>
+      <span class="label" data-reveal>Pricing</span>
+      <h2 class="h2 words">Free during <span class="accent">the pilot.</span></h2>
+      <p class="lead" data-reveal style="--d:.3s;margin-top:24px">Donations go straight to your nonprofit's own account through Stripe. Cover never holds the money.</p>
     </div>
-    <img class="seal" src="brand/drawings/seal.png" alt="Cover what you love">
+    <div class="price-big" data-reveal>$0<small>to set up and run during the pilot</small></div>
   </div>
 </section>
 
-<footer class="dark footer"><div class="wrap">
-  <img src="brand/logo-cream.png" alt="Cover">
-  <div><a href="signin.html">Owner sign-in</a><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a><a href="index.html">Looking to sponsor? Go to covergiving.com</a><span class="small" style="margin-left:24px">Sample pages use made-up nonprofits and stock photos.</span></div>
-</div></footer>
+<section class="close">
+  <div class="wrap">
+    <span class="label" data-reveal>Pilot</span>
+    <h2 class="mega words">Be one of our <span class="accent">first nonprofits.</span></h2>
+    <p class="lead" data-reveal style="--d:.3s;margin-top:28px">We're setting up a small group of nonprofits by hand this winter. It's free, and we'll build your page with you.</p>
+    <div class="ctas" data-reveal style="--d:.45s"><a class="btn btn-solid" href="signin.html">Create your free page <img src="brand/drawings/arrow-moss.png" alt=""></a><a class="btn btn-line" href="mailto:hello@covergiving.com">Email us first</a></div>
+    <p class="small" data-reveal style="--d:.55s;margin-top:20px">Sign in with your work email and set up your page in a few minutes. Questions? <a href="mailto:hello@covergiving.com">hello@covergiving.com</a></p>
+    <div class="np-bridge" data-reveal><span>Looking to sponsor? Go to covergiving.com</span><a href="index.html">Find someone to sponsor</a></div>
+  </div>
+  <div class="giant"><img src="brand/logo-cream-large.png" alt=""></div>
+  <div class="wrap"><div class="foot"><span>Sample pages use made-up nonprofits and stock photos.</span><nav><a href="signin.html">Owner sign-in</a><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a><a href="index.html">Looking to sponsor? Go to covergiving.com</a></nav></div></div>
+</section>
+</main>
 
+<script src="js/home-motion.js?v=20261129a"></script>
+<script src="js/nonprofits-motion.js?v=20261129a"></script>
 <script type="module" src="js/menu.js"></script>
 </body>
 </html>

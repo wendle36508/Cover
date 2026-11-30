@@ -1,0 +1,135 @@
+/* nonprofits-night.css - covergiving.com/nonprofits in the "Night" look (Nov 29, 2026). Loaded after
+   brand.css and home-night.css (which hold the shared look, top bar, hero, reveals and giant logo).
+   This file adds the nonprofit page's own scenes. */
+
+.np-tag { color: var(--light-sage); }
+body.home-night .nav .signin { color: var(--cream-soft); text-decoration: none; font-weight: 400; }
+body.home-night .nav .signin:hover { color: var(--cream); }
+
+/* Example label on made-up demos */
+.demo { position: relative; }
+
+/* ---------- the problem: a grid of 100 hearts fills with each number ---------- */
+.scene-problem { height: 320vh; background: var(--bg); }
+.scene-problem .stage .wrap { height: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 64px; align-items: center; padding-top: 76px; }
+.big-stat { font-family: "Space Grotesk", sans-serif; font-weight: 700; font-size: clamp(80px, min(15vw, 22vh), 220px); line-height: .9; letter-spacing: -0.05em; color: var(--cream); font-variant-numeric: tabular-nums; }
+.big-stat small { font-size: .42em; color: var(--light-sage); margin-left: .04em; }
+.stat-text { position: relative; min-height: 110px; margin-top: 20px; max-width: 26em; }
+.stat-text p { position: absolute; inset: 0 0 auto 0; font-size: 22px; color: var(--fg-soft); opacity: 0; transform: translateY(14px); transition: opacity .6s var(--ease), transform .6s var(--ease); }
+.stat-text p.on { opacity: 1; transform: none; }
+.stat-source { font-size: 13px; color: var(--fg-soft); opacity: .8; margin-top: 8px; }
+.waffle { display: grid; grid-template-columns: repeat(10, 1fr); gap: 10px; max-width: 460px; justify-self: center; width: 100%; }
+.waffle i { aspect-ratio: 10 / 9; background: rgba(244, 239, 230, .12); transition: background .4s var(--ease), transform .4s var(--ease); transition-delay: calc(var(--n) * 6ms); }
+.waffle i { clip-path: url(#heart-clip); }
+.waffle i.on { background: var(--light-sage); transform: scale(1.06); }
+.stat-dots { display: flex; gap: 8px; margin-top: 28px; }
+.stat-dots span { width: 28px; height: 3px; background: rgba(244, 239, 230, .2); transition: background .4s; }
+.stat-dots span.on { background: var(--light-sage); }
+
+/* ---------- your sponsor page builds itself on a phone ---------- */
+.scene-page { height: 300vh; background: var(--bg-2); }
+.scene-page .stage .wrap { height: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 64px; align-items: center; padding-top: 76px; }
+.mini { width: 320px; height: min(640px, 76vh); border: 1px solid var(--rule); background: #1E2518; padding: 12px; justify-self: center; position: relative; }
+.mini .screen { height: 100%; background: var(--cream); color: var(--ink); overflow: hidden; position: relative; }
+.mini .top { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--line); font-weight: 600; font-size: 13px; }
+.mini .top i { width: 26px; height: 26px; background: var(--moss); color: var(--cream); font-style: normal; font-size: 11px; display: grid; place-items: center; }
+.mini .top em { margin-left: auto; font-style: normal; background: var(--moss); color: var(--cream); padding: 6px 9px; font-size: 11px; }
+.mini .heroblk { background: var(--deep); color: var(--cream); padding: 22px 16px; transform: translateY(-8px); opacity: 0; transition: opacity .6s var(--ease), transform .6s var(--ease); }
+.mini .heroblk b { display: block; font-family: "Space Grotesk", sans-serif; font-size: 30px; letter-spacing: -0.03em; line-height: 1; }
+.mini .heroblk b span { font-family: "Fraunces", serif; font-style: italic; font-weight: 460; color: var(--light-sage); }
+.mini .heroblk small { display: block; color: var(--cream-soft); margin-top: 8px; font-size: 12px; }
+.mini .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; padding: 2px; }
+.mini .dogc { position: relative; aspect-ratio: 4 / 5; overflow: hidden; opacity: 0; transform: scale(.92); transition: opacity .5s var(--ease), transform .6s var(--ease); }
+.mini .dogc img { width: 100%; height: 100%; object-fit: cover; }
+.mini .dogc span { position: absolute; left: 0; right: 0; bottom: 0; padding: 26px 10px 8px; color: var(--cream); font-size: 13px; font-weight: 600; background: linear-gradient(transparent, rgba(47, 58, 36, .85)); }
+.mini .toast { position: absolute; left: 12px; right: 12px; bottom: 14px; background: var(--deep); color: var(--cream); font-size: 13px; padding: 12px 14px; display: flex; gap: 10px; align-items: center; opacity: 0; transform: translateY(16px); transition: opacity .5s var(--ease), transform .5s var(--ease); }
+.mini .toast::before { content: ""; width: 14px; height: 13px; background: var(--light-sage); clip-path: url(#heart-clip); flex: none; }
+.mini.s1 .heroblk { opacity: 1; transform: none; }
+.mini.s2 .dogc:nth-child(1), .mini.s2 .dogc:nth-child(2) { opacity: 1; transform: none; }
+.mini.s3 .dogc:nth-child(3), .mini.s3 .dogc:nth-child(4) { opacity: 1; transform: none; }
+.mini.s4 .toast { opacity: 1; transform: none; }
+.scene-page .ticks li { grid-template-columns: 1fr; }
+
+/* ---------- updates in one click: an update types itself and goes out ---------- */
+.oneclick { padding: 150px 0; background: var(--bg); }
+.oneclick .wrap { display: grid; grid-template-columns: 1fr 1fr; gap: 80px; align-items: center; }
+.panel-ui { background: var(--card); border: 1px solid var(--rule); padding: 28px; position: relative; }
+.panel-ui .who { display: flex; gap: 14px; align-items: center; margin-bottom: 18px; }
+.panel-ui .who img { width: 54px; height: 54px; object-fit: cover; }
+.panel-ui .who b { display: block; font-family: "Space Grotesk", sans-serif; font-size: 20px; letter-spacing: -0.02em; }
+.panel-ui .who span { font-size: 14px; color: var(--fg-soft); }
+.panel-ui .box { border: 1px solid var(--rule); background: rgba(244, 239, 230, .04); padding: 16px; min-height: 96px; font-size: 17px; color: var(--fg); }
+.panel-ui .box .caret { display: inline-block; width: 2px; height: 1.1em; background: var(--light-sage); vertical-align: text-bottom; margin-left: 1px; animation: blink 1s steps(1) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+.panel-ui .send { margin-top: 16px; display: flex; align-items: center; gap: 16px; }
+.panel-ui .send span.btnlike { background: var(--cream); color: var(--deep); padding: 13px 20px; font-weight: 600; transition: transform .2s; }
+.panel-ui .send span.btnlike.press { transform: scale(.96); }
+.panel-ui .sent { color: var(--light-sage); font-weight: 600; font-size: 15px; opacity: 0; transition: opacity .5s; }
+.panel-ui .sent.on { opacity: 1; }
+.plain-ticks { list-style: none; margin-top: 28px; border-top: 1px solid var(--rule); }
+.plain-ticks li { padding: 14px 0 14px 28px; border-bottom: 1px solid var(--rule); color: var(--fg-soft); position: relative; }
+.plain-ticks li::before { content: ""; position: absolute; left: 0; top: 21px; width: 12px; height: 11px; background: var(--light-sage); clip-path: url(#heart-clip); }
+
+/* ---------- money in, and businesses ---------- */
+.monthly { padding: 140px 0; background: var(--bg-2); }
+.monthly .wrap { display: grid; grid-template-columns: 1.1fr 1fr; gap: 80px; align-items: center; }
+.chart-ui { background: var(--card); border: 1px solid var(--rule); padding: 28px; position: relative; }
+.chart-ui .head { display: flex; justify-content: space-between; align-items: baseline; }
+.chart-ui .head b { font-family: "Space Grotesk", sans-serif; font-size: 22px; letter-spacing: -0.02em; }
+.chart-ui .head span { color: var(--light-sage); font-weight: 600; font-size: 15px; }
+.chart-ui svg { width: 100%; height: 220px; margin-top: 18px; overflow: visible; }
+.chart-ui .grid-l { stroke: rgba(244, 239, 230, .1); stroke-width: 1; }
+.chart-ui .line { fill: none; stroke: var(--light-sage); stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
+.chart-ui .area { fill: url(#chart-fade); opacity: 0; transition: opacity 1s; }
+.chart-ui.in .area { opacity: 1; }
+.chart-ui .lbl { fill: var(--fg-soft); font-size: 12px; font-family: "DM Sans", sans-serif; }
+.chart-ui .rows { margin-top: 16px; border-top: 1px solid var(--rule); }
+.chart-ui .rows div { display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid var(--rule); font-size: 15px; color: var(--fg-soft); }
+.chart-ui .rows div b { color: var(--fg); font-weight: 600; }
+
+/* ---------- any mission ---------- */
+.mission { padding: 140px 0; background: var(--bg); }
+.kinds { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 56px; }
+/* Photo on top, words below it, so text never covers a face */
+.kind { display: flex; flex-direction: column; text-decoration: none; color: var(--cream); background: var(--card); border: 1px solid var(--rule); }
+.kind .pic { aspect-ratio: 4 / 3; overflow: hidden; }
+.kind .pic img { width: 100%; height: 100%; object-fit: cover; transition: transform 1.2s var(--ease); }
+.kind:hover .pic img { transform: scale(1.05); }
+.kind .kind-words { padding: 24px 26px 28px; display: flex; flex-direction: column; flex: 1; }
+.kind h3 { font-family: "Space Grotesk", sans-serif; font-size: 28px; letter-spacing: -0.03em; }
+.kind p { color: var(--cream-soft); margin: 8px 0 20px; font-size: 16px; flex: 1; }
+.kind .go { font-weight: 600; display: inline-flex; gap: 10px; align-items: center; }
+.kind .go img { height: 11px; width: auto; }
+.also { margin-top: 28px; color: var(--fg-soft); }
+
+/* ---------- the quote ---------- */
+.quote { padding: 170px 0; background: var(--deep); text-align: left; }
+.quote blockquote { font-family: "Space Grotesk", sans-serif; font-weight: 700; font-size: clamp(34px, 4.6vw, 64px); line-height: 1.08; letter-spacing: -0.03em; max-width: 18em; color: var(--cream); }
+.quote cite { display: block; margin-top: 32px; font-style: normal; color: var(--light-sage); font-weight: 600; }
+
+/* ---------- pricing and the pilot ---------- */
+#pricing { padding: 140px 0 40px; background: var(--bg); }
+#pricing .wrap { display: grid; grid-template-columns: 1fr 1fr; gap: 64px; align-items: end; }
+.price-big { font-family: "Space Grotesk", sans-serif; font-size: clamp(90px, 12vw, 170px); font-weight: 700; letter-spacing: -0.05em; line-height: .9; color: var(--cream); }
+.price-big small { display: block; font-size: 18px; letter-spacing: 0; font-family: "DM Sans", sans-serif; font-weight: 600; color: var(--light-sage); margin-top: 14px; }
+
+@media (max-width: 860px) {
+  .scene-problem .stage .wrap, .scene-page .stage .wrap { grid-template-columns: 1fr; gap: 24px; align-content: center; padding-top: 70px; }
+  .scene-problem .h2 { font-size: 32px; }
+  .scene-problem .big-stat { font-size: 72px; margin-top: 12px !important; }
+  .stat-text { min-height: 52px; margin-top: 8px; }
+  .stat-text p { font-size: 16px; }
+  .stat-dots { margin-top: 10px; }
+  .stat-source { font-size: 11px; }
+  .waffle { gap: 5px; max-width: 220px; justify-self: start; }
+  .scene-page .lead, .scene-page .ticks { display: none; }
+  .mini { width: 270px; height: 58vh; }
+  .oneclick, .monthly, .mission { padding: 100px 0; }
+  .oneclick .wrap, .monthly .wrap, #pricing .wrap { grid-template-columns: 1fr; gap: 40px; }
+  .kinds { grid-template-columns: 1fr; }
+  .chart-ui .lbl { font-size: 24px; }
+  .quote { padding: 110px 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mini .heroblk, .mini .dogc, .mini .toast, .stat-text p, .waffle i, .chart-ui .area { transition: none !important; opacity: 1 !important; transform: none !important; }
+}
