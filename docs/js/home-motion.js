@@ -16,8 +16,8 @@ const COLORS = theme === "night"
   ? { heart: "236,172,182", pick: "236,172,182", mark: "47,58,36" } // light page: pink hearts (Dec 1), green mark
   : { heart: "75,90,42", pick: "75,90,42", mark: "47,58,36" };
 
-// The heart in Cover's mark file (mark-*.png, 1200 x 945): its center and width, as fractions of the file.
-const MARK_HEART = { cx: 744 / 1200, cy: 686.5 / 945, w: 572 / 1200, aspect: 945 / 1200 };
+// The heart in Cover's mark file (mark.png, 1200 x 917 since the Dec 1 shape): its center and width, as fractions of the file.
+const MARK_HEART = { cx: 744 / 1200, cy: 658.5 / 917, w: 572 / 1200, aspect: 917 / 1200 };
 
 /** A heart shaped like the logo's: centered on 0,0, 1 wide, 0.9 tall. */
 const HEART = new Path2D("M0 0.45 C-0.12 0.29 -0.5 0.11 -0.5 -0.135 C-0.5 -0.324 -0.34 -0.45 -0.17 -0.45 C-0.06 -0.45 0 -0.342 0 -0.243 C0 -0.342 0.06 -0.45 0.17 -0.45 C0.34 -0.45 0.5 -0.324 0.5 -0.135 C0.5 0.11 0.12 0.29 0 0.45 Z");
