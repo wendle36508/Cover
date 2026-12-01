@@ -7,7 +7,7 @@ import { existsSync, readFileSync } from "node:fs";
 
 import { contrast } from "../docs/js/brand.js";
 
-const ROSE = "#E27D8E";
+const ROSE = "#ECACB6"; // the heart pink (Tanner, Dec 1; was #E27D8E)
 const css = readFileSync(new URL("../docs/css/home-light.css", import.meta.url), "utf8");
 const page = (name) => readFileSync(new URL(`../docs/${name}`, import.meta.url), "utf8");
 const value = (name) => css.match(new RegExp(`${name}: (#[0-9A-Fa-f]{6})`))?.[1];
@@ -36,7 +36,7 @@ test("every heart is rose", () => {
     assert.ok(css.includes(`${heart} { background: var(--rose); }`), `${heart} is rose`);
   }
   const motion = readFileSync(new URL("../docs/js/home-motion.js", import.meta.url), "utf8");
-  assert.match(motion, /heart: "226,125,142", pick: "226,125,142"/, "the drifting hearts are rose");
+  assert.match(motion, /heart: "236,172,182", pick: "236,172,182"/, "the drifting hearts are rose");
   for (const file of ["logo.png", "logo-large.png", "mark.png", "drawings/covered-heart-rose.png"]) {
     assert.ok(existsSync(new URL(`../docs/brand/${file}`, import.meta.url)), `${file} exists`);
   }

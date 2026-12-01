@@ -1,9 +1,10 @@
 /* home-light.css - the light look for the homepage and /nonprofits (Tanner, Nov 30, 2026).
    Loaded after home-night.css (and nonprofits-night.css). Warm off-white background, the logo in its own
-   green with a rose heart. Green is the main color: logo, headlines, accent phrases, labels, buttons.
-   Rose (#E27D8E) is the secondary color and only ever a heart. */
+   green with a pink heart. Green is the main color: logo, headlines, accent phrases, labels, buttons.
+   Pink (#ECACB6, Tanner Dec 1: the same pink as the Demo Day slides; was rose #E27D8E) is the secondary
+   color and only ever a heart. */
 
-:root { --rose: #E27D8E; }
+:root { --rose: #ECACB6; }
 body.home-night {
   --bg: #F6F1E7; --bg-2: #EFE8DA; --bg-3: #E8E0CF; --fg: #2F3A24; --fg-soft: #5D5B56;
   --accent: var(--moss); --rule: rgba(47, 58, 36, .14); --card: #EFE8DA; --btn-bg: #2F3A24; --btn-fg: #FBF7EF;

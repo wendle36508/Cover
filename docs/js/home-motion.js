@@ -13,7 +13,7 @@ const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const span = (p, a, b) => clamp((p - a) / (b - a)); // 0..1 between a and b
 const ease = (t) => 1 - Math.pow(1 - t, 3);
 const COLORS = theme === "night"
-  ? { heart: "226,125,142", pick: "226,125,142", mark: "47,58,36" } // light page (Nov 30): rose hearts, green mark
+  ? { heart: "236,172,182", pick: "236,172,182", mark: "47,58,36" } // light page: pink hearts (Dec 1), green mark
   : { heart: "75,90,42", pick: "75,90,42", mark: "47,58,36" };
 
 // The heart in Cover's mark file (mark-*.png, 1200 x 945): its center and width, as fractions of the file.

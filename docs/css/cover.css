@@ -235,7 +235,7 @@ h3 { font-size: 21px; letter-spacing: -.015em; font-weight: 680; line-height: 1.
 .thanks-wall .eyebrow { text-align: center; }
 .note-card { background: #FFFDF8; border-radius: 20px; box-shadow: 0 18px 40px rgba(40, 20, 10, .10); padding: 44px 48px 38px; max-width: 900px; margin: 22px auto 0; transform: rotate(-.6deg); }
 .note-title { font-family: "Caveat", cursive; font-weight: 700; font-size: 52px; line-height: 1; letter-spacing: 0; color: var(--ink); }
-.note-title span { color: #E27D8E; } /* Cover's hearts are rose (Nov 30) */
+.note-title span { color: #ECACB6; } /* Cover's hearts are pink (Dec 1) */
 .sigs { list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 24px; margin-top: 24px; font-family: "Caveat", cursive; font-size: 32px; font-weight: 600; color: #3A2E28; }
 .sigs li { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sigs li:nth-child(3n) { transform: rotate(-2deg); }
