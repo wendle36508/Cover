@@ -1,0 +1,32 @@
+/* home-light.css - the light look for the homepage and /nonprofits (Tanner, Nov 30, 2026).
+   Loaded after home-night.css (and nonprofits-night.css). Warm off-white background, the logo in its own
+   green with a rose heart. Green is the main color: logo, headlines, accent phrases, labels, buttons.
+   Rose (#E27D8E) is the secondary color and only ever a heart. */
+
+:root { --rose: #E27D8E; }
+body.home-night {
+  --bg: #FBF7EF; --bg-2: #F5EFE3; --bg-3: #EFE7D8; --fg: #2F3A24; --fg-soft: #5D5B56;
+  --accent: var(--moss); --rule: rgba(47, 58, 36, .14); --card: #F5EFE3; --btn-bg: #2F3A24; --btn-fg: #FBF7EF;
+  /* the dark look's light colors, flipped for the light page */
+  --cream: #2F3A24; --cream-soft: #5D5B56; --light-sage: var(--moss); --line-deep: #D9D2C3; --deep-lift: #EFE7D8;
+}
+
+/* Hearts are rose everywhere */
+.facts-line span::before { background: var(--rose); }
+.waffle i { background: rgba(47, 58, 36, .10); }
+.waffle i.on { background: var(--rose); }
+.mini .toast::before, .plain-ticks li::before { background: var(--rose); }
+
+/* Small things that were sage on the dark look */
+.chips span { background: var(--sage); }
+.flow .pen { stroke: var(--moss); }
+.flow .dot.on { background: var(--moss); border-color: var(--moss); }
+.example-tag { background: var(--sage); color: var(--deep); }
+.mail.new { background: color-mix(in srgb, var(--sage) 55%, #FBF7EF); }
+
+/* Cream arrows sitting on the light page turn deep moss (the buttons below turn theirs white) */
+img[src*="arrow-cream"] { filter: brightness(0) saturate(100%) invert(18%) sepia(17%) saturate(900%) hue-rotate(50deg); }
+
+/* Buttons that were cream on dark green are now green with off-white text */
+body.home-night .nav .btn-moss, body.home-night .phone-menu .btn, .np-side .btn { background: var(--deep); color: #FBF7EF; }
+.btn-solid img, .np-side .btn img, body.home-night .nav .btn-moss img { filter: brightness(0) invert(1); }
