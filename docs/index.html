@@ -5,13 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Cover | Sponsor a local nonprofit</title>
 <meta name="description" content="Sponsor a dog, a program or a room at a nonprofit near you. Give any amount, and get photos and news from the one you follow.">
-<meta name="theme-color" content="#FBF7EF">
+<meta name="theme-color" content="#F6F1E7">
 <link rel="icon" href="brand/icon-32.png" type="image/png" sizes="32x32"><link rel="apple-touch-icon" href="brand/icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,600&family=Fraunces:ital,opsz,wght,SOFT@1,144,460,100&family=Space+Grotesk:wght@700&display=swap">
 <link rel="stylesheet" href="css/brand.css?v=20261125d">
 <link rel="stylesheet" href="css/home-night.css?v=20261129f">
-<link rel="stylesheet" href="css/home-light.css?v=20261130a">
+<link rel="stylesheet" href="css/home-light.css?v=20261201b">
 </head>
 <body class="home-night" data-theme="night">
 <!-- covergiving.com, the donor side, in the "Night" look (Tanner picked it, Nov 29, 2026): a scroll story on
@@ -41,22 +41,25 @@
   </div>
 </section>
 
-<section class="scene scene-field" aria-label="Why sponsor">
-  <div class="stage">
-    <canvas aria-hidden="true"></canvas>
-    <img class="mark" src="brand/mark.png" alt="">
-    <div class="shade"></div>
-    <div class="scene-copy">
-      <div class="wrap">
-        <div class="steps">
-          <div class="step on"><h2 class="h2">Every heart here is <span class="accent">a dog waiting.</span></h2><p>At a rescue near you, each one needs food, a vet and a warm place to wait for a home.</p></div>
-          <div class="step"><h2 class="h2">You pick <span class="accent">one.</span></h2><p>Choose who you'd like to follow. Their photos and news come straight to you.</p></div>
-          <div class="step"><h2 class="h2">Your gift <span class="accent">covers them all.</span></h2><p>Every gift goes into one fund for everyone the nonprofit cares for. The one you pick is who you hear about.</p></div>
-        </div>
+
+<section class="now" id="nonprofits">
+  <div class="wrap">
+    <div class="head">
+      <div><span class="label" data-reveal>On Cover now</span><h2 class="h2 words">Pick a nonprofit <span class="accent">to sponsor.</span></h2></div>
+      <p class="small" data-reveal style="--d:.3s">More nonprofits are setting up their pages now.</p>
+    </div>
+    <div id="np-list"></div>
+    <!-- Shown only when no nonprofit is live yet (js/home-nonprofits.js) -->
+    <div class="np-empty" id="np-empty" hidden>
+      <img src="brand/drawings/covered-heart-rose.png" alt="">
+      <div>
+        <p>The first nonprofits are getting their pages ready now. Check back soon to sponsor one.</p>
+        <a class="textlink" href="nonprofits.html">Run a nonprofit? Be one of the first <img src="brand/drawings/arrow-cream.png" alt=""></a>
       </div>
     </div>
   </div>
 </section>
+
 
 <section class="scene scene-card" id="how" aria-label="How it works">
   <div class="stage">
@@ -87,6 +90,7 @@
   </div>
 </section>
 
+
 <section class="updates">
   <div class="wrap">
     <div>
@@ -108,6 +112,25 @@
     </div>
   </div>
 </section>
+
+
+<section class="scene scene-field" aria-label="Why sponsor">
+  <div class="stage">
+    <canvas aria-hidden="true"></canvas>
+    <img class="mark" src="brand/mark.png" alt="">
+    <div class="shade"></div>
+    <div class="scene-copy">
+      <div class="wrap">
+        <div class="steps">
+          <div class="step on"><h2 class="h2">Every heart here is <span class="accent">a dog waiting.</span></h2><p>At a rescue near you, each one needs food, a vet and a warm place to wait for a home.</p></div>
+          <div class="step"><h2 class="h2">You pick <span class="accent">one.</span></h2><p>Choose who you'd like to follow. Their photos and news come straight to you.</p></div>
+          <div class="step"><h2 class="h2">Your gift <span class="accent">covers them all.</span></h2><p>Every gift goes into one fund for everyone the nonprofit cares for. The one you pick is who you hear about.</p></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
 
 <section class="scene money" aria-label="Where your money goes">
   <div class="stage">
@@ -132,23 +155,6 @@
   </div>
 </section>
 
-<section class="now" id="nonprofits">
-  <div class="wrap">
-    <div class="head">
-      <div><span class="label" data-reveal>On Cover now</span><h2 class="h2 words">Pick a nonprofit <span class="accent">to sponsor.</span></h2></div>
-      <p class="small" data-reveal style="--d:.3s">More nonprofits are setting up their pages now.</p>
-    </div>
-    <div id="np-list"></div>
-    <!-- Shown only when no nonprofit is live yet (js/home-nonprofits.js) -->
-    <div class="np-empty" id="np-empty" hidden>
-      <img src="brand/drawings/covered-heart-rose.png" alt="">
-      <div>
-        <p>The first nonprofits are getting their pages ready now. Check back soon to sponsor one.</p>
-        <a class="textlink" href="nonprofits.html">Run a nonprofit? Be one of the first <img src="brand/drawings/arrow-cream.png" alt=""></a>
-      </div>
-    </div>
-  </div>
-</section>
 
 <section class="faq">
   <div class="wrap">
@@ -161,6 +167,7 @@
     </div>
   </div>
 </section>
+
 
 <section class="close">
   <div class="wrap">

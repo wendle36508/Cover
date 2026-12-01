@@ -18,13 +18,13 @@ test("both pages load the light look after the dark one and use the green logo",
     assert.ok(html.indexOf("css/home-light.css") > html.indexOf("css/home-night.css"), `${name}: light look loads last`);
     assert.match(html, /class="logo"[^>]*><img src="brand\/logo\.png"/, `${name}: the green logo in the top bar`);
     assert.match(html, /brand\/logo-large\.png/, `${name}: the big green logo at the bottom`);
-    assert.match(html, /<meta name="theme-color" content="#FBF7EF">/, `${name}: the phone's top bar matches the page`);
+    assert.match(html, /<meta name="theme-color" content="#F6F1E7">/, `${name}: the phone's top bar matches the page`);
   }
 });
 
 test("text and buttons stay readable on the off-white background", () => {
   const bg = value("--bg"), fg = value("--fg"), soft = value("--fg-soft");
-  assert.equal(bg, "#FBF7EF");
+  assert.equal(bg, "#F6F1E7");
   assert.ok(contrast(fg, bg) >= 7, "headlines and body text");
   assert.ok(contrast(soft, bg) >= 4.5, "smaller grey text");
   assert.ok(contrast("#FBF7EF", "#2F3A24") >= 7, "off-white text on the green buttons");
@@ -32,7 +32,7 @@ test("text and buttons stay readable on the off-white background", () => {
 
 test("every heart is rose", () => {
   assert.match(css, new RegExp(`--rose: ${ROSE}`));
-  for (const heart of [".facts-line span::before", ".waffle i.on", ".mini .toast::before, .plain-ticks li::before"]) {
+  for (const heart of [".flow .traveler", ".facts-line span::before", ".waffle i.on", ".mini .toast::before, .plain-ticks li::before"]) {
     assert.ok(css.includes(`${heart} { background: var(--rose); }`), `${heart} is rose`);
   }
   const motion = readFileSync(new URL("../docs/js/home-motion.js", import.meta.url), "utf8");

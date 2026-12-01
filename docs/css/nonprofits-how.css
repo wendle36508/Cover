@@ -1,0 +1,16 @@
+/* nonprofits-how.css - the "how it works" blocks on /nonprofits (Dec 1, 2026): setup steps and what sponsors get. */
+.setup { padding: 120px 0; background: var(--bg); }
+.setup .cards3, .setup .cards4 { display: grid; gap: 28px; margin-top: 48px; }
+.setup .cards3 { grid-template-columns: repeat(3, 1fr); }
+.setup .cards4 { grid-template-columns: repeat(4, 1fr); }
+.setup .s { border-top: 1px solid var(--rule); padding-top: 22px; }
+.setup .s b { font-family: "Space Grotesk", sans-serif; font-size: 15px; color: var(--accent); }
+.setup .s h3 { font-family: "Space Grotesk", sans-serif; font-size: 24px; letter-spacing: -0.02em; margin: 10px 0 8px; color: var(--fg); }
+.setup .s p { color: var(--fg-soft); }
+.setup .time { display: inline-block; margin-top: 14px; font-size: 13px; font-weight: 600; background: var(--sage); color: var(--deep); padding: 4px 12px; border-radius: 999px; }
+.setup-note { margin-top: 40px; max-width: 46em; color: var(--fg-soft); }
+.setup-note a { color: var(--fg); text-decoration: underline; }
+@media (max-width: 860px) {
+  .setup { padding: 80px 0; }
+  .setup .cards3, .setup .cards4 { grid-template-columns: 1fr; gap: 20px; margin-top: 32px; }
+}

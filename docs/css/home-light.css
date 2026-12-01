@@ -5,8 +5,8 @@
 
 :root { --rose: #E27D8E; }
 body.home-night {
-  --bg: #FBF7EF; --bg-2: #F5EFE3; --bg-3: #EFE7D8; --fg: #2F3A24; --fg-soft: #5D5B56;
-  --accent: var(--moss); --rule: rgba(47, 58, 36, .14); --card: #F5EFE3; --btn-bg: #2F3A24; --btn-fg: #FBF7EF;
+  --bg: #F6F1E7; --bg-2: #EFE8DA; --bg-3: #E8E0CF; --fg: #2F3A24; --fg-soft: #5D5B56;
+  --accent: var(--moss); --rule: rgba(47, 58, 36, .14); --card: #EFE8DA; --btn-bg: #2F3A24; --btn-fg: #FBF7EF;
   /* the dark look's light colors, flipped for the light page */
   --cream: #2F3A24; --cream-soft: #5D5B56; --light-sage: var(--moss); --line-deep: #D9D2C3; --deep-lift: #EFE7D8;
 }
@@ -30,3 +30,9 @@ img[src*="arrow-cream"] { filter: brightness(0) saturate(100%) invert(18%) sepia
 /* Buttons that were cream on dark green are now green with off-white text */
 body.home-night .nav .btn-moss, body.home-night .phone-menu .btn, .np-side .btn { background: var(--deep); color: #FBF7EF; }
 .btn-solid img, .np-side .btn img, body.home-night .nav .btn-moss img { filter: brightness(0) invert(1); }
+
+/* The example "Send update" button: green with off-white words (its text was dark on dark) */
+.panel-ui .send span.btnlike { background: var(--deep); color: #FBF7EF; }
+
+/* The heart riding the money line is rose, like every heart */
+.flow .traveler { background: var(--rose); }
