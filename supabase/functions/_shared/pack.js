@@ -4,7 +4,7 @@
 //   * What a nonprofit's page says about itself (what supporters follow, what a gift helps with,
 //     whether profiles talk in first person). Same defaults as docs/js/templates.js; a test keeps
 //     the two in step, because the server can't load the website's files.
-//   * "2 months together", "$25 a month": the numbers that make each email personal.
+//   * "3rd month", "$25 a month": the numbers that make each email personal.
 //   * When owners get reminded: a new sponsor with no first photo after 5 days, and each month,
 //     5 days before it ends, for the dogs with sponsors but no update that month.
 
@@ -18,6 +18,7 @@ const TEMPLATE_DEFAULTS = {
 export const FIRST_UPDATE_NUDGE_DAYS = 5; // no first photo by day 5: remind the owner
 export const FIRST_UPDATE_WINDOW_DAYS = 30; // older sponsors are covered by the monthly reminder
 export const MONTHLY_REMINDER_DAYS_LEFT = 5; // the monthly reminder goes out with 5 days left in the month
+const MONTHLY_REMINDER_LAST_CHANCE = 3; // if it can't go out that day, the next two days try again (never sent twice)
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const isText = (value, max) => typeof value === "string" && value.trim().length > 0 && value.length <= max;
@@ -69,23 +70,28 @@ export function howOften(updateMonths) {
   return `${count} times a year`;
 }
 
-/** How long a sponsorship has been going: "1 week", "3 weeks", "2 months", "1 year", "2 years". Null if unknown. */
-export function togetherLabel(startIso, now = new Date()) {
+/** "1st", "2nd", "3rd", "11th", "22nd". */
+export function nth(n) {
+  const lastTwo = n % 100;
+  const ending = lastTwo >= 11 && lastTwo <= 13 ? "th" : { 1: "st", 2: "nd", 3: "rd" }[n % 10] ?? "th";
+  return `${n}${ending}`;
+}
+
+/** Which month of following someone this is: 1 in the first month, 2 once a full month has passed. Null if unknown. */
+export function monthNumber(startIso, now = new Date()) {
   const start = new Date(startIso ?? "");
   if (!startIso || Number.isNaN(start.getTime())) return null;
-  const days = Math.max(0, Math.floor((now.getTime() - start.getTime()) / 86400000));
-  if (days < 30) {
-    const weeks = Math.max(1, Math.floor(days / 7));
-    return `${weeks} ${weeks === 1 ? "week" : "weeks"}`;
-  }
-  const months = (now.getUTCFullYear() - start.getUTCFullYear()) * 12 + now.getUTCMonth() - start.getUTCMonth()
+  const fullMonths = (now.getUTCFullYear() - start.getUTCFullYear()) * 12 + now.getUTCMonth() - start.getUTCMonth()
     - (now.getUTCDate() < start.getUTCDate() ? 1 : 0);
-  if (months < 12) {
-    const shown = Math.max(1, months);
-    return `${shown} ${shown === 1 ? "month" : "months"}`;
-  }
-  const years = Math.floor(months / 12);
-  return `${years} ${years === 1 ? "year" : "years"}`;
+  return Math.max(0, fullMonths) + 1;
+}
+
+/** "January", or "January 2026" when it wasn't this year (Eastern time). */
+export function whenGiven(iso, now = new Date()) {
+  const given = new Date(iso ?? "");
+  if (!iso || Number.isNaN(given.getTime())) return null;
+  const year = (date) => new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", year: "numeric" }).format(date);
+  return year(given) === year(now) ? easternMonthName(given) : `${easternMonthName(given)} ${year(given)}`;
 }
 
 /** "$25" or "$25.50". */
@@ -120,7 +126,8 @@ export function easternMonthName(now = new Date()) {
 }
 
 /**
- * The monthly reminder due today, if any: today (Eastern, "YYYY-MM-DD") is 5 days before the month's last day.
+ * The monthly reminder due today, if any: today (Eastern, "YYYY-MM-DD") is 5 days before the month's last day
+ * (or 4 or 3, to catch up).
  * Returns { dueOn: "2026-11-30", label: "November", monthStart: "2026-11-01" } or null.
  * Nonprofits that picked their own update months get the older "a week before" reminder instead.
  */
@@ -130,7 +137,8 @@ export function monthlyReminderDue(todayIso) {
   const year = Number(m[1]);
   const month = Number(m[2]);
   const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
-  if (Number(m[3]) !== lastDay - MONTHLY_REMINDER_DAYS_LEFT) return null;
+  const daysLeft = lastDay - Number(m[3]);
+  if (daysLeft > MONTHLY_REMINDER_DAYS_LEFT || daysLeft < MONTHLY_REMINDER_LAST_CHANCE) return null;
   const mm = String(month).padStart(2, "0");
   return { dueOn: `${year}-${mm}-${lastDay}`, label: MONTHS[month - 1], monthStart: `${year}-${mm}-01` };
 }

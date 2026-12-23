@@ -32,7 +32,7 @@ import { cleanWaitId, cleanWaitSecret, linkWithWait, newWaitCode, sameText, sha2
 import {
   amountChange, BadInput, canChange, cardSession, chargeForGift, giftView, PAYMENTS_SHOWN, portalConfiguration, readAmountCents, visibleSponsorships,
 } from "../_shared/portal.js";
-import { BadRequest, clientIp, corsHeaders, monthlyEquivalent, parseList, rateLimitMessage } from "../_shared/sponsorship.js";
+import { alreadyEnded, BadRequest, clientIp, corsHeaders, monthlyEquivalent, parseList, rateLimitMessage } from "../_shared/sponsorship.js";
 
 class Problem extends Error {
   constructor(message: string, readonly status = 400) {
@@ -144,8 +144,13 @@ async function requestLink(request: Request, body: Record<string, unknown>) {
     console.error("My sponsorships link not sent: emails are off (no RESEND_API_KEY).");
     return answer;
   }
-  if (!linkRoomLeft(await sponsorEmailsSentToday(), await sponsorEmailsSentToday(true))) {
+  const { data: settings } = await db.from("cover_settings").select("resend_daily_limit").maybeSingle();
+  if (!linkRoomLeft(await sponsorEmailsSentToday(), await sponsorEmailsSentToday(true), settings ? settings.resend_daily_limit : undefined)) {
     console.error("My sponsorships link not sent: today's link budget is used up.");
+    await db.rpc("raise_alert", {
+      alert_key: `links_full:${utcDayStart().toISOString().slice(0, 10)}`,
+      alert_message: "A sponsor asked for their My sponsorships link, but today's email limit for links is used up, so it wasn't sent.",
+    });
     return answer;
   }
   const message = manageLinkEmail(linkWithWait(manageUrl(await makeManageToken(requireSetting("EMAIL_LINK_SECRET"), email)), wait?.id ?? null));
@@ -168,6 +173,12 @@ async function requestLink(request: Request, body: Record<string, unknown>) {
     status: ok ? "sent" : "failed", provider_id: sent?.id ?? null,
   });
   if (logError) console.error("Couldn't log the My gifts email", logError.message);
+  if (!ok) {
+    await db.rpc("raise_alert", {
+      alert_key: `link:${new Date().toISOString().slice(0, 13)}`, // at most one an hour
+      alert_message: `A sponsor asked for their My sponsorships link and the email didn't send (${sent?.message ?? "no answer from Resend"}). They can ask again on the same page.`,
+    });
+  }
   return answer;
 }
 
@@ -349,7 +360,7 @@ async function cancel(body: Record<string, unknown>) {
     await stripeClient().subscriptions.cancel(sponsor.stripe_subscription_id!, {}, { stripeAccount: account });
   } catch (error) {
     // Already canceled at Stripe (for example, by the nonprofit): just bring Cover's record in line.
-    if ((error as { code?: string })?.code !== "resource_missing" && !String((error as Error)?.message).includes("canceled")) throw error;
+    if (!alreadyEnded(error)) throw error;
   }
   const { error } = await adminDatabase().from("sponsors").update({ status: "canceled" }).eq("id", sponsor.id);
   if (error) throw error;

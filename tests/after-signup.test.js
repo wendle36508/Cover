@@ -122,6 +122,8 @@ test("owners pick their update months; the page says how often", () => {
 test("a reminder goes out exactly a week before each picked month", () => {
   assert.deepEqual(remindersDue([12, 2, 7], "2026-11-24"), [{ dueOn: "2026-12-01", label: "December" }]);
   assert.deepEqual(remindersDue([12, 2, 7], "2026-11-23"), [], "not 8 days before");
+  for (const day of ["2026-11-25", "2026-11-26"]) assert.equal(remindersDue([12], day)[0].dueOn, "2026-12-01", "a missed day gets two more tries");
+  assert.deepEqual(remindersDue([12], "2026-11-27"), []);
   assert.deepEqual(remindersDue([1], "2026-12-25"), [{ dueOn: "2027-01-01", label: "January" }], "across the new year");
   assert.deepEqual(remindersDue([3], "2027-02-22"), [{ dueOn: "2027-03-01", label: "March" }], "February's short month");
   assert.deepEqual(remindersDue([5], "2026-11-24"), [], "a month they didn't pick");
@@ -130,11 +132,10 @@ test("a reminder goes out exactly a week before each picked month", () => {
 });
 
 test("the reminder email tells the owner what to do", () => {
-  const email = reminderEmail({ nonprofitName: "Lucky Pup Rescue", followLabel: "Dogs", dueLabel: "December", dashboardUrl: "https://covergiving.com/dashboard.html", sponsorCount: 12 });
-  assert.equal(email.subject, "Time for your December update to sponsors");
-  assert.match(email.text, /12 sponsors will get it/);
-  assert.match(email.text, /each of your dogs/);
-  assert.match(email.html, /Open my dashboard/);
+  const email = reminderEmail({ nonprofitName: "Lucky Pup Rescue", dueLabel: "December", one: "dog", rows: [{ id: "a1", name: "Burt", sponsors: 12 }] });
+  assert.equal(email.subject, "December updates for your sponsors");
+  assert.match(email.text, /Burt has 12 sponsors waiting to hear from you/);
+  assert.match(email.html, /update\.html\?item=a1"[^>]*>Write update</);
 });
 
 // ---------- checkout ----------

@@ -444,3 +444,6 @@ verify_jwt = false  # called by the nightly database job with CRON_SECRET; GET ?
 
 [functions.sponsor-portal]
 verify_jwt = false  # sponsors' My gifts page: signed "My gifts" tokens, and the link form has the bot check and rate limits
+
+[functions.resend-webhook]
+verify_jwt = false  # Resend calls it with delivery news; every message's signature is checked

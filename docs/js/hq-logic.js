@@ -121,7 +121,7 @@ export function validateBenchmark(form) {
 
 // ---------- Status line (reliability, Nov 18) ----------
 
-export const SPONSOR_EMAIL_BUDGET = 70; // matches supabase/functions/_shared/email.js
+export const SIGN_IN_EMAIL_ROOM = 30; // emails a day kept for sign-in links (matches claim_queued_emails in the database)
 const SYNC_STALE_HOURS = 30; // the re-sync runs nightly; older than this means it missed a night
 
 function ago(iso, now) {
@@ -151,18 +151,22 @@ export function healthItems(checks, health, now = new Date()) {
   }
   const sent = Number(h.emails_sent_today ?? 0);
   const failed = Number(h.emails_failed_24h ?? 0);
-  let emailTone = sent >= SPONSOR_EMAIL_BUDGET ? "warn" : "ok";
+  const retrying = Number(h.emails_retrying ?? 0);
+  const bounced = Number(h.emails_bounced_7d ?? 0);
+  const budget = h.email_limit === null ? null : Number(h.email_limit ?? 100) - SIGN_IN_EMAIL_ROOM; // null: no daily limit
+  let emailTone = retrying > 0 || (budget !== null && sent >= budget) ? "warn" : "ok";
   if (failed > 0) emailTone = "bad";
+  const emailParts = [budget === null ? String(sent) : `${sent} of ${budget}`];
+  if (failed) emailParts.push(`${failed} failed`);
+  if (retrying) emailParts.push(`${retrying} trying again`);
+  if (h.updates_held) emailParts.push(`${h.updates_held} waiting`);
   return [
     { label: "Website", ...up(checks?.site) },
     { label: "Checkout server", ...up(checks?.checkout) },
     { label: "Last Stripe update", value: ago(h.last_webhook_at, now), tone: "ok" },
     { label: "Nightly Stripe check", ...syncItem },
-    {
-      label: "Sponsor emails today",
-      value: `${sent} of ${SPONSOR_EMAIL_BUDGET}${failed ? ` · ${failed} failed` : ""}${h.updates_held ? ` · ${h.updates_held} held for tomorrow` : ""}`,
-      tone: emailTone,
-    },
+    { label: "Sponsor emails today", value: emailParts.join(", "), tone: emailTone },
+    { label: "Delivered (7 days)", value: `${Number(h.emails_delivered_7d ?? 0)}${bounced ? `, ${bounced} bounced` : ""}`, tone: bounced ? "warn" : "ok" },
     { label: "Checkouts blocked (24 hr)", value: String(h.checkout_blocked_24h ?? 0), tone: (h.checkout_blocked_24h ?? 0) > 20 ? "warn" : "ok" },
   ];
 }

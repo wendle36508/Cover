@@ -168,12 +168,12 @@ test("the Mark adopted message says what happened", async () => {
   assert.equal(finishSummary("Bella", { moved: 0 }), "Bella marked finished.");
   assert.equal(finishSummary("Bella", { moved: 3, emailed: 2, muted: 1, failed: 0, emailsOn: true }), "Bella marked finished. 2 sponsors got the news and can pick a new buddy.");
   assert.match(finishSummary("Bella", { moved: 1, emailed: 0, emailsOn: false }), /Emails aren't switched on yet/);
-  assert.equal(finishSummary("Bella", { moved: 3, emailed: 0, queued: 3, emailsOn: true }), "Bella marked finished. Cover has sent a lot of email today, so 3 sponsors get the news tomorrow morning.");
+  assert.equal(finishSummary("Bella", { moved: 3, emailed: 0, queued: 3, emailsOn: true }), "Bella marked finished. 3 sponsors will get the news within a day.");
   assert.match(finishSummary("Bella", { moved: 2, emailed: 1, failed: 1, emailsOn: true }), /1 email didn't send/);
 });
 
 test("who an update reaches, and what the owner is told", async () => {
-  const { updateAudience, postSummary } = await import("../docs/js/dashboard-logic.js");
+  const { updateAudience } = await import("../docs/js/dashboard-logic.js");
   const sponsors = [
     { item_id: "bella", status: "active", updates_off: false },
     { item_id: "bella", status: "past_due", updates_off: false },
@@ -183,10 +183,6 @@ test("who an update reaches, and what the owner is told", async () => {
   ];
   assert.equal(updateAudience(sponsors, "bella"), 2);
   assert.equal(updateAudience([], "bella"), 0);
-  assert.equal(postSummary("Bella", { sent: true, emailed: 2, sponsors: 2, emailsOn: true }), "Update sent to 2 sponsors.");
-  assert.match(postSummary("Bella", { sent: false, deferred: true, scheduledFor: "2026-12-02T14:00:00Z" }), /^Update saved\. Cover has sent a lot of email today, so this one goes out Wednesday morning\.$/);
-  assert.match(postSummary("Bella", { sent: true, emailed: 0, sponsors: 0, emailsOn: true }), /no sponsors with updates on yet/);
-  assert.equal(postSummary("Bella", { sent: false, scheduledFor: "2026-11-16T14:00:00Z" }), "You already sent an update about Bella today, so this one goes out Monday at 9am.");
 });
 
 test("thank-you wall column: private unless they opted in, and the owner can hide or show", () => {

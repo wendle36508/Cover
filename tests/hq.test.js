@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
-  dollars, einCheckText, eventLabel, healthItems, hqAlerts, hqTiles, sourceRow, SPONSOR_EMAIL_BUDGET, STALE_DAYS, syncIssueText, validateBenchmark,
+  dollars, einCheckText, eventLabel, healthItems, hqAlerts, hqTiles, sourceRow, STALE_DAYS, syncIssueText, validateBenchmark,
 } from "../docs/js/hq-logic.js";
 
 const base = { live_pages: 1, nonprofits: 2, active_sponsors: 5, monthly_cents: 12500, new_sponsors_7d: 2, card_failed: 0, needs_review: 0, pending_invites: 0, canceled_30d: 1 };
@@ -97,7 +97,7 @@ test("status line: up/down checks, Stripe freshness, nightly check and email bud
   assert.deepEqual(items.Website, { label: "Website", value: "Up", tone: "ok" });
   assert.equal(items["Last Stripe update"].value, "20 min ago");
   assert.deepEqual([items["Nightly Stripe check"].value, items["Nightly Stripe check"].tone], ["8 hr ago, 0 fixed", "ok"]);
-  assert.deepEqual([items["Sponsor emails today"].value, items["Sponsor emails today"].tone], [`12 of ${SPONSOR_EMAIL_BUDGET}`, "ok"]);
+  assert.deepEqual([items["Sponsor emails today"].value, items["Sponsor emails today"].tone], ["12 of 70", "ok"]);
 
   const trouble = {
     ...healthy, emails_sent_today: 70, emails_failed_24h: 2, updates_held: 1, checkout_blocked_24h: 25,
@@ -107,7 +107,10 @@ test("status line: up/down checks, Stripe freshness, nightly check and email bud
   assert.equal(bad.Website.tone, "bad");
   assert.equal(bad["Checkout server"].value, "Checking…");
   assert.deepEqual([bad["Nightly Stripe check"].value, bad["Nightly Stripe check"].tone], ["Last ran 3 days ago", "bad"]);
-  assert.equal(bad["Sponsor emails today"].value, "70 of 70 · 2 failed · 1 held for tomorrow");
+  assert.equal(bad["Sponsor emails today"].value, "70 of 70, 2 failed, 1 waiting");
+  const paid = Object.fromEntries(healthItems({}, { ...healthy, email_limit: null, emails_sent_today: 240, emails_retrying: 1, emails_delivered_7d: 238, emails_bounced_7d: 2 }, now).map((i) => [i.label, i]));
+  assert.deepEqual([paid["Sponsor emails today"].value, paid["Sponsor emails today"].tone], ["240, 1 trying again", "warn"], "no daily limit on a paid plan");
+  assert.deepEqual([paid["Delivered (7 days)"].value, paid["Delivered (7 days)"].tone], ["238, 2 bounced", "warn"]);
   assert.equal(bad["Sponsor emails today"].tone, "bad");
   assert.equal(bad["Checkouts blocked (24 hr)"].tone, "warn");
 

@@ -4,6 +4,7 @@
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 export const REMINDER_DAYS_BEFORE = 7;
+const REMINDER_CATCH_UP_DAYS = 2; // if a reminder can't go out that day, the next two days try again (never sent twice)
 
 /**
  * Who gets a sponsor's emails (updates, adoption notes). A gift goes to the person it's for, but only
@@ -57,14 +58,15 @@ export function cleanUpdateMonths(value) {
 }
 
 /**
- * Reminders due today: one for each chosen month whose 1st is exactly a week away.
+ * Reminders due today: one for each chosen month whose 1st is a week away (or 6 or 5 days, to catch up).
  * todayIso is "YYYY-MM-DD" (Eastern time). Returns [{ dueOn: "2026-12-01", label: "December" }].
  */
 export function remindersDue(updateMonths, todayIso) {
   const today = new Date(`${todayIso}T00:00:00Z`);
   if (Number.isNaN(today.getTime())) return [];
-  const target = new Date(today.getTime() + REMINDER_DAYS_BEFORE * 86400000);
-  if (target.getUTCDate() !== 1) return [];
+  const target = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() + 1, 1));
+  const daysLeft = Math.round((target.getTime() - today.getTime()) / 86400000);
+  if (daysLeft > REMINDER_DAYS_BEFORE || daysLeft < REMINDER_DAYS_BEFORE - REMINDER_CATCH_UP_DAYS) return [];
   const month = target.getUTCMonth() + 1;
   if (!cleanUpdateMonths(updateMonths).includes(month)) return [];
   return [{ dueOn: target.toISOString().slice(0, 10), label: MONTHS[month - 1] }];

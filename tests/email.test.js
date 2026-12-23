@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
-  adoptionEmail, escapeHtml, fitsEmailBudget, fromLine, linkUrl, makeToken, nextBudgetDay, readToken, RESEND_DAILY_LIMIT,
-  SPONSOR_EMAIL_DAILY_BUDGET, updateEmail, utcDayStart,
+  adoptionEmail, coverAlertEmail, escapeHtml, fromLine, linkUrl, makeToken, nextBudgetDay, readToken,
+  updateEmail, utcDayStart,
 } from "../supabase/functions/_shared/email.js";
 
 const SECRET = "test-secret-that-is-long-enough-1234567890";
@@ -115,15 +115,12 @@ test("the 'take my name off the wall' link only shows for sponsors on the wall",
   assert.ok(update.text.includes("Take my name off the thank-you wall") && update.html.includes("a=wall"));
 });
 
-test("daily email budget keeps room for sign-in emails", () => {
-  assert.ok(SPONSOR_EMAIL_DAILY_BUDGET <= RESEND_DAILY_LIMIT - 25, "at least 25 left for sign-ins");
-  assert.equal(fitsEmailBudget(0, 5), true);
-  assert.equal(fitsEmailBudget(60, 10), true, "exactly at the budget is fine");
-  assert.equal(fitsEmailBudget(61, 10), false);
-  assert.equal(fitsEmailBudget(0, 150), true, "a huge update goes out first thing on a fresh day");
-  assert.equal(fitsEmailBudget(5, 150), false);
-  assert.equal(fitsEmailBudget(99, 0), true, "no audience, nothing to hold");
-  assert.equal(fitsEmailBudget(undefined, "x"), true);
+test("Cover's alert email lists each problem and escapes what's in it", () => {
+  const email = coverAlertEmail({ messages: ["One <b>thing</b>", "Another"], hqUrl: "https://covergiving.com/hq.html" });
+  assert.equal(email.subject, "Cover: 2 things need a look");
+  assert.match(email.html, /One &lt;b&gt;thing&lt;\/b&gt;/);
+  assert.match(email.text, /One <b>thing<\/b>\n\nAnother/);
+  assert.equal(coverAlertEmail({ messages: ["x"], hqUrl: "https://covergiving.com/hq.html" }).subject, "Cover: 1 thing needs a look");
 });
 
 test("the budget day follows Resend's UTC reset", () => {

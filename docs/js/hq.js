@@ -1,8 +1,8 @@
 // hq.js - Cover HQ: live numbers for Cover admins. Refreshes every minute.
 // The database only answers admins (admin_overview), so this page shows nothing to anyone else.
 
-import { amountLabel, whenText } from "./dashboard-logic.js?v=20261127a";
-import { dollars, einCheckText, eventLabel, healthItems, hqAlerts, hqTiles, sourceRow, syncIssueText, validateBenchmark } from "./hq-logic.js";
+import { amountLabel, whenText } from "./dashboard-logic.js?v=20261224a";
+import { dollars, einCheckText, eventLabel, healthItems, hqAlerts, hqTiles, sourceRow, syncIssueText, validateBenchmark } from "./hq-logic.js?v=20261224a";
 import { SUPABASE_URL } from "./config.js";
 import { pageUrl, supabase } from "./supabase.js";
 
@@ -147,14 +147,21 @@ async function loadHealth() {
     chip.append(el("b", "", item.value));
     return chip;
   }));
-  const issues = health?.open_issues ?? [];
-  $("issues-panel").hidden = issues.length === 0;
-  $("issues").replaceChildren(...issues.map((issue) => {
-    const li = el("li", issue.kind === "status_fixed" || issue.kind === "missed_payment_update" ? "warn" : "bad", syncIssueText(issue));
+  const issues = (health?.open_issues ?? []).map((issue) => ({
+    text: syncIssueText(issue), tone: issue.kind === "status_fixed" || issue.kind === "missed_payment_update" ? "warn" : "bad",
+    done: () => supabase.rpc("admin_resolve_sync_issue", { issue_id: issue.id }),
+  }));
+  const alerts = (health?.open_alerts ?? []).map((alert) => ({
+    text: alert.message, tone: "bad", done: () => supabase.rpc("admin_resolve_alert", { alert_id: alert.id }),
+  }));
+  const all = [...alerts, ...issues];
+  $("issues-panel").hidden = all.length === 0;
+  $("issues").replaceChildren(...all.map((problem) => {
+    const li = el("li", problem.tone, problem.text);
     const done = el("button", "mini-btn", "Got it");
     done.type = "button";
     done.addEventListener("click", async () => {
-      await supabase.rpc("admin_resolve_sync_issue", { issue_id: issue.id });
+      await problem.done();
       await loadHealth();
     });
     li.append(done);

@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
-  adoptionEmail, makeManageToken, MANAGE_LINK_DAILY_CAP, manageLinkEmail, manageLinkFits, manageUrl, normalizeEmail, readManageToken, updateEmail,
+  adoptionEmail, makeManageToken, manageLinkEmail, manageUrl, normalizeEmail, readManageToken, updateEmail,
 } from "../supabase/functions/_shared/email.js";
 import {
   amountChange, BadInput, canChange, cardSession, cardSummary, giftView, MAX_MONTHLY_CENTS, MIN_MONTHLY_CENTS, nextChargeDate, paymentRows,
@@ -67,13 +67,6 @@ test("the link email never says whether someone sponsors, and escapes the link",
   assert.match(email.text, /If you didn't ask for it/);
   assert.match(email.html, /t=a&quot;b/);
   assert.doesNotMatch(email.html, /t=a"b/);
-});
-
-test("link emails may use the sign-in room up to 90 a day", () => {
-  assert.equal(manageLinkFits(0), true);
-  assert.equal(manageLinkFits(MANAGE_LINK_DAILY_CAP - 1), true);
-  assert.equal(manageLinkFits(MANAGE_LINK_DAILY_CAP), false);
-  assert.equal(manageLinkFits("nonsense"), true);
 });
 
 // ---------- Amounts ----------

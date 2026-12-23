@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Write an update | Cover</title>
+<link rel="icon" href="brand/icon-32.png" type="image/png" sizes="32x32"><link rel="apple-touch-icon" href="brand/icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,600&family=Fraunces:ital,opsz,wght,SOFT@1,144,460,100&family=Space+Grotesk:wght@700&display=swap">
+<link rel="stylesheet" href="css/owner-update.css?v=20261224a">
+</head>
+<body>
+<!-- The one-minute owner update (mockup approved by Tanner, Dec 23, 2026). One screen shows at a time; js/owner-update.js decides which. -->
+<main class="sheet">
+  <p class="pad quiet-text" id="loading">Loading…</p>
+
+  <section class="pad message" id="message" hidden>
+    <h1 id="message-title"></h1>
+    <p id="message-text"></p>
+    <a class="btn" id="message-button" hidden></a>
+    <div id="message-rows"></div>
+  </section>
+
+  <form id="write" novalidate hidden>
+    <label class="photo-box" for="photo-file" id="photo-box">
+      <img id="photo" alt="" hidden>
+      <span id="photo-label">Add a photo</span>
+    </label>
+    <input type="file" id="photo-file" accept="image/*" class="hidden-input">
+    <div class="pad">
+      <p class="error" id="photo-error" role="alert"></p>
+      <h1><span id="write-name"></span> <span class="accent" id="write-month"></span></h1>
+      <p class="note" id="write-note" hidden></p>
+      <label class="question" for="did" id="did-label"></label>
+      <textarea id="did" rows="3" placeholder="One or two sentences is plenty."></textarea>
+      <p class="error" id="did-error" role="alert"></p>
+      <fieldset><legend class="question"><span id="feeling-label"></span> <span class="optional">Optional</span></legend><div class="taps" id="feeling-taps"></div>
+        <input type="text" id="feeling-own" hidden></fieldset>
+      <fieldset><legend class="question"><span id="needs-label"></span> <span class="optional">Optional</span></legend><div class="taps" id="needs-taps"></div>
+        <input type="text" id="needs-own" hidden></fieldset>
+    </div>
+    <div class="sticky"><p class="error" id="write-error" role="alert"></p><button class="btn" type="submit" id="see-email">See the email</button></div>
+  </form>
+
+  <section id="preview" hidden>
+    <div class="bar"><h1 id="preview-title"></h1><p id="preview-sub"></p></div>
+    <iframe id="email" title="The email your sponsors will get" sandbox="allow-same-origin" tabindex="-1"></iframe>
+    <div class="sticky"><p class="note" id="preview-note" hidden></p><p class="error" id="send-error" role="alert"></p><button class="btn" type="button" id="send"></button><button class="quiet" type="button" id="change">Change something</button></div>
+  </section>
+
+  <section class="pad done" id="done" hidden>
+    <h1><span id="done-name"></span> <span class="accent" id="done-end"></span></h1>
+    <p id="done-text"></p>
+    <div id="done-more" hidden><h2 id="more-title"></h2><div id="more-rows"></div></div>
+    <a class="quiet" id="done-link" href="dashboard.html"></a>
+  </section>
+</main>
+<script type="module" src="js/owner-update.js?v=20261224a"></script>
+</body>
+</html>

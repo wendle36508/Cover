@@ -65,7 +65,28 @@ async function accountUpdated(db: Db, event: Stripe.Event) {
 
 type Change = ReturnType<typeof changesForEvent>["changes"][number];
 
-/** Apply one sponsor change, with its guards (only if pending / in a status / not canceled). */
+/**
+ * A checkout Cover started was paid: is there really a sponsorship for it? If not, someone gave money and
+ * won't get a welcome or any updates, so a person needs to know. (Payments a nonprofit takes outside Cover
+ * don't carry Cover's sponsor id, and are left alone.)
+ */
+async function checkPaidSessionIsKnown(db: Db, event: Stripe.Event) {
+  if (!["checkout.session.completed", "checkout.session.async_payment_succeeded"].includes(event.type)) return;
+  const session = event.data.object as Stripe.Checkout.Session;
+  const sponsorId = session.metadata?.cover_sponsor_id;
+  if (!sponsorId || session.payment_status === "unpaid") return;
+  const { data, error } = await db.from("sponsors").select("id").eq("stripe_checkout_session_id", session.id).limit(1);
+  if (error) throw error;
+  if (data?.length) return;
+  const amount = ((session.amount_total ?? 0) / 100).toFixed(2);
+  const { error: alertError } = await db.rpc("raise_alert", {
+    alert_key: `unmatched:${session.id}`,
+    alert_message: `A $${amount} payment went through on Stripe account ${event.account ?? "unknown"}, but Cover has no sponsorship for it, so no welcome email goes out. Look up ${session.id} in Stripe.`,
+  });
+  if (alertError) throw alertError;
+}
+
+/** Apply one sponsor change, with its guards (only if pending / in a status / in one of some statuses / not canceled). */
 async function applyChange(db: Db, change: Change) {
   let query = db.from("sponsors").update(change.set);
   if (change.by === "session") query = query.eq("stripe_checkout_session_id", change.id);
@@ -73,6 +94,7 @@ async function applyChange(db: Db, change: Change) {
   else query = query.eq("stripe_subscription_id", change.id);
   if (change.onlyIfPending) query = query.eq("status", "pending");
   if (change.onlyIfStatus) query = query.eq("status", change.onlyIfStatus);
+  if (change.onlyIfStatusIn) query = query.in("status", change.onlyIfStatusIn);
   if (change.notIfCanceled) query = query.neq("status", "canceled");
   const { error } = await query;
   if (error) throw error;
@@ -123,6 +145,7 @@ Deno.serve(async (request) => {
   try {
     if (event.type === "account.updated") await accountUpdated(db, event);
     for (const change of changes) await applyChange(db, change);
+    await checkPaidSessionIsKnown(db, event);
   } catch (failure) {
     console.error("Couldn't handle webhook event", event.id, event.type, failure);
     return json({ error: "Try again." }, 500); // processed_at stays empty, so Stripe's retry is handled

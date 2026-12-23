@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import {
-  amountPhrase, chosenGiftCents, helpsList, howOften, monthlyReminderDue, nameList, needsFirstUpdate, pageBasics, templateDefaults, togetherLabel,
+  amountPhrase, chosenGiftCents, helpsList, howOften, monthlyReminderDue, monthNumber, nameList, needsFirstUpdate, nth, pageBasics, templateDefaults, whenGiven,
 } from "../supabase/functions/_shared/pack.js";
 import {
   adoptionEmail, firstUpdateNudgeEmail, giftEmail, manageLinkEmail, monthlyReminderEmail, updateEmail, welcomeEmail,
@@ -60,16 +60,20 @@ test("helps list, how often and names read like a sentence", () => {
   assert.equal(nameList(["Falkor", "Becky", "Dunkin", "Becky"]), "Falkor, Becky and Dunkin");
 });
 
-test("time together: weeks first, then months, then years", () => {
+test("which month together: the first month is 1, and a month only counts once it's full", () => {
   const now = new Date("2026-12-02T15:00:00Z");
-  assert.equal(togetherLabel("2026-12-01T10:00:00Z", now), "1 week", "never 0 weeks");
-  assert.equal(togetherLabel("2026-11-12T10:00:00Z", now), "2 weeks");
-  assert.equal(togetherLabel("2026-10-02T10:00:00Z", now), "2 months");
-  assert.equal(togetherLabel("2026-10-03T10:00:00Z", now), "1 month", "a month only counts once it's full");
-  assert.equal(togetherLabel("2025-11-20T10:00:00Z", now), "1 year");
-  assert.equal(togetherLabel("2023-01-01T10:00:00Z", now), "3 years");
-  assert.equal(togetherLabel(null, now), null);
-  assert.equal(togetherLabel("not a date", now), null);
+  assert.equal(monthNumber("2026-12-01T10:00:00Z", now), 1);
+  assert.equal(monthNumber("2026-11-03T10:00:00Z", now), 1);
+  assert.equal(monthNumber("2026-11-02T10:00:00Z", now), 2);
+  assert.equal(monthNumber("2025-11-20T10:00:00Z", now), 13);
+  assert.equal(monthNumber("2027-01-01T10:00:00Z", now), 1, "never 0");
+  assert.equal(monthNumber(null, now), null);
+  assert.equal(monthNumber("not a date", now), null);
+  assert.deepEqual([1, 2, 3, 4, 11, 12, 13, 21, 22, 23, 111].map(nth), ["1st", "2nd", "3rd", "4th", "11th", "12th", "13th", "21st", "22nd", "23rd", "111th"]);
+  assert.equal(whenGiven("2026-11-25T10:00:00Z", now), "November");
+  assert.equal(whenGiven("2025-11-25T10:00:00Z", now), "November 2025");
+  assert.equal(whenGiven("2027-01-01T02:00:00Z", now), "December", "Eastern time");
+  assert.equal(whenGiven(null, now), null);
 });
 
 test("the gift amount leaves out what they added to cover Cover's fee", () => {
@@ -89,6 +93,8 @@ test("the monthly reminder is due 5 days before each month ends", () => {
   assert.equal(monthlyReminderDue("2027-02-23").dueOn, "2027-02-28");
   assert.equal(monthlyReminderDue("2028-02-24").dueOn, "2028-02-29", "leap years");
   assert.equal(monthlyReminderDue("2026-11-24"), null);
+  for (const day of ["2026-11-26", "2026-11-27"]) assert.equal(monthlyReminderDue(day).dueOn, "2026-11-30", "a missed day gets two more tries");
+  assert.equal(monthlyReminderDue("2026-11-28"), null);
   assert.equal(monthlyReminderDue("nope"), null);
 });
 
@@ -157,44 +163,78 @@ test("nothing typed into a profile can add HTML to the welcome pack", () => {
 
 // ---------- the monthly update ----------
 
-test("the monthly update: the owner's line, months together and what the gift helped with", () => {
-  const sentAt = "2026-12-02T15:00:00Z";
-  const details = {
-    nonprofitName: "Lucky Pup Rescue", kind: "animal", firstName: "Sarah", itemName: "Falkor", body: "Falkor learned to wait for his dinner.",
-    photoUrl: PHOTO, stopUrl: "https://covergiving.com/updates.html?a=stop&t=s", manageUrl: "https://covergiving.com/gifts.html?t=m",
-    startedAt: "2026-10-01T12:00:00Z", amountCents: 2500, interval: "month", helps: ["Food", "Vet care", "Training", "Foster care"], one: "dog", sentAt,
-  };
-  const email = updateEmail(details);
+const UPDATE = {
+  nonprofitName: "Lucky Pup Rescue", kind: "animal", firstName: "Mike", itemName: "Falkor", body: "Falkor found the biggest stick on the trail.",
+  feeling: "Playful", needs: "A family who loves long walks", photoUrl: PHOTO, stopUrl: "https://covergiving.com/updates.html?a=stop&t=s",
+  manageUrl: "https://covergiving.com/gifts.html?t=m", startedAt: "2026-10-01T12:00:00Z", givenAt: "2026-10-01T12:00:00Z", firstUpdate: false,
+  amountCents: 2500, interval: "month", helps: ["Food", "Vet care", "Training", "Foster care"], one: "dog", sentAt: "2026-12-02T15:00:00Z",
+};
+
+test("an update in the third month: the owner's answers, their month, and what the gift helped with", () => {
+  const email = updateEmail(UPDATE);
   assert.equal(email.subject, "Falkor's December update");
-  for (const part of ["2 months", "you and Falkor, together", "This month, your $25 helped with",
+  for (const part of ["This is your 3rd month sponsoring Falkor. Here&#39;s how it went.", "3rd month", "with Falkor", "How Falkor is feeling", "Playful",
+    "What Falkor needs", "A family who loves long walks", "This month, your $25 helped with",
     "Food, vet care, training and foster care for every dog at Lucky Pup Rescue.", "See all of Falkor&#39;s updates", "Thank you for being on Falkor"]) {
     assert.ok(email.html.includes(part), part);
   }
-  assert.match(email.text, /2 months: you and Falkor, together\./);
+  assert.match(email.text, /How Falkor is feeling: Playful\nWhat Falkor needs: A family/);
   assert.match(email.text, /See all of Falkor's updates: https:\/\/covergiving\.com\/gifts\.html\?t=m/);
-  const yearly = updateEmail({ ...details, interval: "year", amountCents: 30000 });
-  assert.match(yearly.text, /Your \$300 a year helps with food/);
-  const gift = updateEmail({ ...details, manageUrl: null, giftFrom: "Sarah", firstName: "Mom" });
-  assert.match(gift.text, /Sarah's gift helps with food/);
-  assert.doesNotMatch(gift.text, /See all of Falkor's updates/, "the person a gift is for has no My sponsorships link");
-  const plain = updateEmail({ ...details, startedAt: null, amountCents: null });
-  assert.doesNotMatch(plain.text, /together/);
-  assert.match(plain.text, /Your gift helps with food/);
+  assert.match(updateEmail({ ...UPDATE, interval: "year", amountCents: 30000 }).text, /Your \$300 a year helps with food/);
+});
+
+test("a first update says so, and skipped questions leave nothing behind", () => {
+  const email = updateEmail({ ...UPDATE, firstUpdate: true, startedAt: "2026-11-25T12:00:00Z", feeling: null, needs: null });
+  assert.match(email.text, /This is your first update since you started sponsoring Falkor\. Here's how the month went\./);
+  assert.ok(email.html.includes("1st month"));
+  assert.doesNotMatch(email.html, /is feeling|Falkor needs/);
+  assert.doesNotMatch(email.text, /See all of Falkor's updates/, "there's only one so far");
+});
+
+test("someone who gave once hears about their own gift, with nothing to manage", () => {
+  const email = updateEmail({ ...UPDATE, firstName: "Dana", interval: "once", amountCents: 5000, givenAt: "2026-11-05T12:00:00Z", manageUrl: null, firstUpdate: true });
+  assert.match(email.text, /You gave Lucky Pup Rescue \$50 in November and picked Falkor to follow\. Here's how Falkor is doing\./);
+  assert.ok(email.html.includes("$50 gift") && email.html.includes("given in November"));
+  assert.match(email.text, /Your gift helps with food/);
+  assert.doesNotMatch(email.text, /month sponsoring|monthly gift|Manage my gift/);
+  assert.match(email.text, /Stop updates about Falkor/);
+});
+
+test("the person a gift is for hears who it's from, never what it cost", () => {
+  const monthly = updateEmail({ ...UPDATE, firstName: "Mom", manageUrl: null, giftFrom: "Sarah", interval: "year", amountCents: 30000 });
+  assert.match(monthly.text, /Sarah sponsors Falkor in your name\. This is your 3rd month together\./);
+  assert.match(monthly.text, /Sarah's gift helps with food/);
+  assert.match(updateEmail({ ...UPDATE, manageUrl: null, giftFrom: "Sarah", firstUpdate: true }).text, /Sarah sponsors Falkor in your name\. This is your first update\./);
+  const once = updateEmail({ ...UPDATE, firstName: "Mom", manageUrl: null, giftFrom: "Sarah", interval: "once", amountCents: 5000 });
+  assert.match(once.text, /Sarah gave to Lucky Pup Rescue in your name in October and picked Falkor for you to follow\./);
+  for (const email of [monthly, once]) assert.doesNotMatch(email.text + email.html.replace(/style="[^"]*"/g, ""), /\$/, "no amount anywhere");
+});
+
+test("the update email fits a food program and a group, not only one dog", () => {
+  const pantry = updateEmail({ ...UPDATE, nonprofitName: "Oak Street Food", kind: "program", itemName: "Saturday Pantry", feeling: "Busy", needs: "Volunteers", helps: ["Groceries", "Delivery"], one: "program" });
+  assert.match(pantry.text, /How it's going: Busy\nWhat Saturday Pantry needs: Volunteers/);
+  assert.match(pantry.text, /groceries and delivery at Oak Street Food/);
+  assert.doesNotMatch(pantry.text, /\bdogs?\b|feeling/);
+  assert.match(updateEmail({ ...UPDATE, itemName: "Golden Oldies", isGroup: true }).text, /How they're doing: Playful\nWhat they need: /);
+  assert.doesNotMatch(updateEmail({ ...UPDATE, startedAt: null, amountCents: null }).text, /null|undefined|NaN/);
 });
 
 // ---------- owner reminders ----------
 
-test("owner reminders say which dogs and what to do", () => {
-  const one = firstUpdateNudgeEmail({ nonprofitName: "Lucky Pup Rescue", names: ["Falkor"], dashboardUrl: "https://covergiving.com/dashboard.html" });
-  assert.equal(one.subject, "Falkor's new sponsor is waiting for a first photo");
-  assert.match(one.text, /Falkor has a new sponsor/);
-  assert.match(one.text, /about a minute/);
-  const two = firstUpdateNudgeEmail({ nonprofitName: "Lucky Pup Rescue", names: ["Falkor", "Becky"], dashboardUrl: "https://covergiving.com/dashboard.html" });
-  assert.match(two.text, /Falkor and Becky have a new sponsor/);
-  const monthly = monthlyReminderEmail({ nonprofitName: "Lucky Pup Rescue", monthLabel: "December", names: ["Falkor", "Becky", "Dunkin"], dashboardUrl: "https://covergiving.com/dashboard.html" });
-  assert.equal(monthly.subject, "Time for December updates to your sponsors");
-  assert.match(monthly.text, /Falkor, Becky and Dunkin have sponsors waiting on a December update/);
-  assert.match(monthly.html, /Open my dashboard/);
+test("owner reminders list each dog with a button straight to its update page", () => {
+  const rows = [{ id: "a1", name: "Falkor", photoUrl: PHOTO, photoFocus: "20% 30%", sponsors: 6 }, { id: "b2", name: "<b>Fiona</b>", photoUrl: null, sponsors: 1 }];
+  const monthly = monthlyReminderEmail({ nonprofitName: "Lucky Pup Rescue", monthLabel: "March", one: "dog", rows });
+  assert.equal(monthly.subject, "March updates for your sponsors");
+  assert.match(monthly.text, /Two dogs have sponsors waiting to hear from you\. Each update takes about a minute\./);
+  assert.ok(monthly.html.includes('href="https://covergiving.com/update.html?item=a1"') && monthly.html.includes("update.html?item=b2"));
+  assert.ok(monthly.html.includes("6 sponsors") && monthly.html.includes("1 sponsor<") && !monthly.html.includes("<b>Fiona"));
+  assert.doesNotMatch(monthly.html + monthly.text, /token|dashboard\.html/, "no sign-in shortcut in the email");
+  const single = monthlyReminderEmail({ nonprofitName: "Oak Street Food", monthLabel: "March", one: "program", rows: [{ id: "c", name: "Saturday Pantry", sponsors: 1 }] });
+  assert.match(single.text, /Saturday Pantry has a sponsor waiting to hear from you\. It takes about a minute\./);
+  const nudge = firstUpdateNudgeEmail({ nonprofitName: "Lucky Pup Rescue", rows: rows.slice(0, 1) });
+  assert.equal(nudge.subject, "Falkor's new sponsor is waiting for a first photo");
+  assert.match(nudge.text, /Falkor has a new sponsor/);
+  assert.match(firstUpdateNudgeEmail({ nonprofitName: "L", rows: [rows[0], { ...rows[1], name: "Becky" }] }).text, /Falkor and Becky have a new sponsor/);
 });
 
 test("every sponsor email uses the new look", () => {

@@ -2,6 +2,7 @@
 // Cover still missed one, this catches it. Every night at 7:30 UTC the database calls this function
 // (with the shared CRON_SECRET). For every sponsorship that's pending, active or card-failed, it asks
 // Stripe for the real status (practice pages marked is_test are skipped). Stripe wins: anything that didn't match is fixed and flagged in Cover HQ.
+// It also closes gifts whose card has failed for 16 days (payment recovery, Nov 20) so they stop retrying forever.
 //
 // GET ?health returns {ok:true} for the uptime monitor (no secret needed, nothing private).
 // POST {"check": "stripe_key"} (with the secret) tests the Stripe key's permissions without changing
@@ -9,8 +10,7 @@
 // "missing permission" answer is the only thing that counts as a problem.
 
 import { adminDatabase, json, STRIPE_API_VERSION, stripeClient, stripeKey } from "../_shared/clients.ts";
-import { keyCheckVerdict } from "../_shared/sponsorship.js";
-import { syncAction } from "../_shared/sponsorship.js";
+import { alreadyEnded, CARD_CLOSE_AFTER_DAYS, keyCheckVerdict, syncAction } from "../_shared/sponsorship.js";
 
 const OPEN_STATUSES = ["pending", "active", "past_due"];
 
@@ -33,7 +33,7 @@ async function askStripe(stripe: ReturnType<typeof stripeClient>, sponsor: Spons
   try {
     if (sponsor.stripe_subscription_id) {
       const subscription = await stripe.subscriptions.retrieve(sponsor.stripe_subscription_id, {}, { stripeAccount: account });
-      return { subscriptionStatus: subscription.status };
+      return { subscriptionStatus: subscription.status, cancelReason: subscription.cancellation_details?.reason ?? null };
     }
     if (sponsor.status === "pending" && sponsor.stripe_checkout_session_id) {
       const session = await stripe.checkout.sessions.retrieve(sponsor.stripe_checkout_session_id, {}, { stripeAccount: account });
@@ -96,8 +96,44 @@ async function resync() {
     }
   }
 
+  const closed = await closeFailedCards(db, stripe, accounts);
+  errors += closed.errors;
   await db.from("stripe_sync_runs").update({ finished_at: new Date().toISOString(), checked, fixed, errors }).eq("id", run.id);
-  return { checked, fixed, errors };
+  return { checked, fixed, errors, closedForCard: closed.closed };
+}
+
+/**
+ * Gifts whose card has failed for CARD_CLOSE_AFTER_DAYS: cancel them at Stripe so they stop
+ * retrying forever, and mark them ended for the card. The 15-minute sender then emails the goodbye note.
+ */
+async function closeFailedCards(db: ReturnType<typeof adminDatabase>, stripe: ReturnType<typeof stripeClient>, accounts: Map<string, string | null>) {
+  const { data, error } = await db.rpc("card_failures_to_close", { after_days: CARD_CLOSE_AFTER_DAYS });
+  if (error) throw error;
+  let closed = 0;
+  let errors = 0;
+  for (const sponsor of (data ?? []) as Sponsor[]) {
+    const account = accounts.get(sponsor.nonprofit_id);
+    if (!account || !sponsor.stripe_subscription_id) continue;
+    try {
+      try {
+        await stripe.subscriptions.cancel(sponsor.stripe_subscription_id, {
+          cancellation_details: { comment: `Closed by Cover: the card kept failing for ${CARD_CLOSE_AFTER_DAYS} days.` },
+        }, { stripeAccount: account });
+      } catch (stripeError) {
+        if (!alreadyEnded(stripeError)) throw stripeError;
+      }
+      // "canceled" too: Stripe's own "subscription deleted" webhook for this cancel can land first.
+      const { error: updateError } = await db.from("sponsors").update({ status: "canceled", ended_reason: "card_failed" })
+        .eq("id", sponsor.id).in("status", ["past_due", "canceled"]);
+      if (updateError) throw updateError;
+      closed += 1;
+    } catch (failure) {
+      errors += 1;
+      console.error("stripe-sync: couldn't close a failing gift", sponsor.id, failure);
+      await flag(db, sponsor, "stripe_error", sponsor.status, null, failure instanceof Error ? failure.message : String(failure));
+    }
+  }
+  return { closed, errors };
 }
 
 /** One Stripe call for the key check; returns the verdict for it. */
@@ -137,6 +173,12 @@ async function checkStripeKey() {
   return { key: keyKind, testedOnRealAccount: Boolean(account), ok: missing.length === 0, missing: missing.map((r) => r.label), results };
 }
 
+/** Raise an alert, at most once a day for each problem. */
+async function tellCover(what: string, message: string) {
+  const { error } = await adminDatabase().rpc("raise_alert", { alert_key: `${what}:${new Date().toISOString().slice(0, 10)}`, alert_message: message });
+  if (error) console.error("Couldn't raise an alert", error.message);
+}
+
 Deno.serve(async (request) => {
   if (request.method === "GET") return json({ ok: true, service: "stripe-sync" }, 200);
   if (request.method !== "POST") return json({ error: "Use POST." }, 405);
@@ -145,9 +187,14 @@ Deno.serve(async (request) => {
   try {
     const body = await request.json().catch(() => ({}));
     if (body?.check === "stripe_key") return json(await checkStripeKey(), 200);
-    return json(await resync(), 200);
+    const result = await resync();
+    // Also try every kind of Stripe call Cover makes, so a checkout that would fail is found overnight, not by a donor.
+    const key = await checkStripeKey();
+    if (!key.ok) await tellCover("stripe_key", `Cover's Stripe key didn't pass the nightly check for: ${key.missing.join(", ")}. Donors may not be able to give until it's fixed.`);
+    return json({ ...result, stripeKeyOk: key.ok }, 200);
   } catch (error) {
     console.error("stripe-sync failed", error);
+    await tellCover("sync", `The nightly Stripe check failed: ${error instanceof Error ? error.message : "unknown error"}. It runs again tomorrow night.`);
     return json({ error: "The re-sync failed. See the function logs." }, 500);
   }
 });

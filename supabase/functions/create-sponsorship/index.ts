@@ -26,6 +26,18 @@ async function checkRateLimit(ip: string, email: string): Promise<void> {
   if (message) throw new TooMany(message);
 }
 
+/** Someone tried to give and couldn't: the most important thing to hear about (at most one alert an hour). */
+async function tellCover(failure: unknown) {
+  try {
+    await adminDatabase().rpc("raise_alert", {
+      alert_key: `checkout:${new Date().toISOString().slice(0, 13)}`,
+      alert_message: `Someone tried to give and checkout failed: ${failure instanceof Error ? failure.message : "unknown error"}. Try a checkout yourself, then look at the create-sponsorship logs in Supabase.`,
+    });
+  } catch (alertFailure) {
+    console.error("Couldn't raise an alert", alertFailure);
+  }
+}
+
 Deno.serve(async (request) => {
   const allowedOrigins = parseList(Deno.env.get("ALLOWED_ORIGINS"));
   const cors = corsHeaders(request.headers.get("Origin") ?? "", allowedOrigins);
@@ -103,6 +115,7 @@ Deno.serve(async (request) => {
     if (error instanceof BadRequest) return json({ error: error.message }, 400, cors);
     if (error instanceof TooMany) return json({ error: error.message }, 429, cors);
     console.error("create-sponsorship failed", error);
+    await tellCover(error);
     return json({ error: "Something went wrong on our end. Please try again in a minute." }, 500, cors);
   }
 });

@@ -10,7 +10,7 @@
 //     not one sponsorship, so one link shows every gift that email gives. They last 60 days; the page
 //     can email a fresh one.
 
-import { amountPhrase, dollars, easternMonthName, helpsList, howOften, nameList, pageBasics, togetherLabel } from "./pack.js";
+import { amountPhrase, dollars, easternMonthName, helpsList, howOften, monthNumber, nameList, nth, pageBasics, whenGiven } from "./pack.js";
 
 export const SITE_URL = "https://covergiving.com";
 export const FROM_ADDRESS = "hello@covergiving.com";
@@ -18,11 +18,9 @@ export const REPLY_TO = "hello@covergiving.com"; // Tanner's call: replies (like
 export const PICK_LINK_DAYS = 30;
 export const MANAGE_LINK_DAYS = 60;
 
-// Resend's free plan sends 100 emails per UTC day, shared by sign-in links and sponsor emails
-// (Tanner, Nov 18: stay on the free plan). Sponsor update emails stop at 70 a day so sign-ins
-// always have about 30 left. An update that would go over waits for the next morning.
+// Resend's free plan sends 100 emails per UTC day, shared by sign-in links and sponsor emails. The live
+// number is a setting (cover_settings.resend_daily_limit); this is only the fallback.
 export const RESEND_DAILY_LIMIT = 100;
-export const SPONSOR_EMAIL_DAILY_BUDGET = 70;
 const BUDGET_RESEND_HOUR_UTC = 14; // 9am Eastern in winter, 10am in summer
 
 /** Midnight UTC at the start of the day `now` is in (Resend's daily quota resets then). */
@@ -36,50 +34,17 @@ export function nextBudgetDay(now = new Date()) {
   return new Date(start.getTime() + 86400000 + BUDGET_RESEND_HOUR_UTC * 3600000);
 }
 
-/**
- * Can an update to `audience` sponsors go out now, given `sentToday` sponsor emails already sent?
- * Yes if it fits in today's budget. An update bigger than the whole budget goes out first thing on a
- * fresh day (nothing sent yet), so it's never stuck forever.
- */
-export function fitsEmailBudget(sentToday, audience, budget = SPONSOR_EMAIL_DAILY_BUDGET) {
-  const sent = Math.max(0, Number(sentToday) || 0);
-  const size = Math.max(0, Number(audience) || 0);
-  return size === 0 || sent + size <= budget || sent === 0;
-}
-
-// "Email me a link to my gifts" is a sign-in, so it may use the room kept for sign-ins, but stops at 90
-// sponsor-side emails a day so nonprofit staff always have 10 sign-in links left.
-export const MANAGE_LINK_DAILY_CAP = 90;
-
-/** Can one more "My gifts" link go out today, given `sentToday` sponsor-side emails already sent? */
-export function manageLinkFits(sentToday, cap = MANAGE_LINK_DAILY_CAP) {
-  return Math.max(0, Number(sentToday) || 0) < cap;
-}
-
-/**
- * Which waiting emails (adoption notes, Stripe alerts) go out now (Nov 28, 2026). Stripe alerts first:
- * they're urgent, so they may use the room kept for sign-ins (up to the 90 shared cap). The rest go while
- * today's sponsor budget lasts, in order; whatever doesn't fit waits for a later run.
- * due: queued rows with a kind; sentWithoutLinks / sentWithLinks: sponsor emails sent today, without
- * and with My sponsorships links.
- */
-export function pickQueuedEmails(due, sentWithoutLinks, sentWithLinks, budget = SPONSOR_EMAIL_DAILY_BUDGET) {
-  const rows = due ?? [];
-  const sent = Math.max(0, Number(sentWithoutLinks) || 0);
-  const alerts = rows.filter((row) => row.kind === "stripe_alert");
-  const others = rows.filter((row) => row.kind !== "stripe_alert");
-  const pickedAlerts = alerts.slice(0, Math.max(0, MANAGE_LINK_DAILY_CAP - Math.max(0, Number(sentWithLinks) || 0)));
-  const otherRoom = sent === 0 ? others.length : Math.max(0, budget - sent - pickedAlerts.length);
-  return [...pickedAlerts, ...others.slice(0, otherRoom)];
-}
-
-// My sponsorships links also have their own cap (Nov 28, 2026), and don't count toward the 70 kept for
-// welcome emails and updates: 70 sponsor emails + 20 links + 10 staff sign-ins = Resend's 100 a day.
+// My sponsorships links are sign-ins, so they may use the room kept for sign-ins, with their own cap of 20.
+// On the free plan's 100 a day: 70 sponsor emails + 20 links + 10 staff sign-ins. The 70 and the alert room
+// are counted in the database (claim_queued_emails), from the same setting (cover_settings).
+export const STAFF_SIGN_IN_ROOM = 10;
 export const MANAGE_LINK_OWN_DAILY_CAP = 20;
 
-/** Can one more My sponsorships link go out? Needs room in both its own cap and the shared one. */
-export function linkRoomLeft(allSentToday, linksSentToday) {
-  return manageLinkFits(allSentToday) && Math.max(0, Number(linksSentToday) || 0) < MANAGE_LINK_OWN_DAILY_CAP;
+/** Can one more My sponsorships link go out? dailyLimit: what Resend's plan allows a day (null = no limit). */
+export function linkRoomLeft(allSentToday, linksSentToday, dailyLimit = RESEND_DAILY_LIMIT) {
+  if (dailyLimit === null) return true;
+  const count = (n) => Math.max(0, Number(n) || 0);
+  return count(allSentToday) < dailyLimit - STAFF_SIGN_IN_ROOM && count(linksSentToday) < MANAGE_LINK_OWN_DAILY_CAP;
 }
 const PURPOSES = new Set(["stop", "pick", "cert"]); // cert: the photo certificate (never expires)
 
@@ -404,33 +369,63 @@ function giftHelpsLines({ nonprofitName, kind, one, helps, amountCents, interval
 }
 
 /**
- * An owner's update about one dog or program, sent to its sponsors (the monthly update, Nov 25 design).
- * details: { nonprofitName, kind, firstName, itemName, body, photoUrl, photoFocus, stopUrl, wallUrl, manageUrl, giftFrom,
- *            startedAt, amountCents, interval, helps, one, sentAt }
- * photoUrl is optional and must be an https address (checked by the database too). The "2 months together"
- * and "your $25 helped with" lines show when startedAt and amountCents are given.
+ * The sentence that makes an update personal. Fixed wording, filled only with what Cover knows about this gift.
+ * month: which month of following this is (null if unknown); first: they've had no update about this one yet.
+ */
+function updateOpener({ nonprofitName, itemName, giftFrom, once, amount, given, month, first }) {
+  const when = given ? ` in ${given}` : "";
+  if (once && giftFrom) return `${giftFrom} gave to ${nonprofitName} in your name${when} and picked ${itemName} for you to follow. Here's how ${itemName} is doing.`;
+  if (once) return `You gave ${amount ? `${nonprofitName} ${amount}` : `to ${nonprofitName}`}${when} and picked ${itemName} to follow. Here's how ${itemName} is doing.`;
+  const start = giftFrom ? `${giftFrom} sponsors ${itemName} in your name. ` : "";
+  if (first) return `${start}This is your first update${giftFrom ? "" : ` since you started sponsoring ${itemName}`}. Here's how the month went.`;
+  if (!month) return `${start}Here's how the month went.`;
+  return `${start}This is your ${nth(month)} month ${giftFrom ? "together" : `sponsoring ${itemName}`}. Here's how it went.`;
+}
+
+/** What the two short answers are called in the email: a dog feels and needs; a program goes and needs. */
+function answerLabels(itemName, kind, isGroup) {
+  if (kind !== "animal") return { feeling: "How it's going", needs: `What ${itemName} needs` };
+  return isGroup ? { feeling: "How they're doing", needs: "What they need" } : { feeling: `How ${itemName} is feeling`, needs: `What ${itemName} needs` };
+}
+
+/**
+ * An owner's update about one dog or program, sent to its sponsors (the one-minute update, approved Dec 23).
+ * details: { nonprofitName, kind, firstName, itemName, isGroup, body, feeling, needs, photoUrl, photoFocus, stopUrl, wallUrl, manageUrl,
+ *            giftFrom, startedAt, givenAt, firstUpdate, amountCents, interval, helps, one, sentAt }
+ * photoUrl, feeling and needs are optional; photoUrl must be an https address (checked by the database too).
+ * startedAt: when they started following this one. givenAt: when a one-time gift was given.
  */
 export function updateEmail(details) {
-  const { nonprofitName, firstName, itemName, body, photoUrl, photoFocus, stopUrl, wallUrl, manageUrl: manage, giftFrom,
-    startedAt, sentAt } = details;
+  const { nonprofitName, kind, firstName, itemName, isGroup, body, feeling, needs, photoUrl, photoFocus, stopUrl, wallUrl, manageUrl: manage,
+    giftFrom, startedAt, givenAt, firstUpdate, amountCents, interval, sentAt } = details;
+  const now = sentAt ? new Date(sentAt) : new Date();
+  const once = interval === "once";
   const wall = wallLink(wallUrl);
-  const footer = manageFooter(manage, giftFrom);
-  const month = easternMonthName(sentAt ? new Date(sentAt) : new Date());
+  const footer = once && !giftFrom ? { text: "", html: "" } : manageFooter(manage, giftFrom); // a one-time gift has nothing to manage
+  const month = easternMonthName(now);
   const subject = `${itemName}'s ${month} update`;
   const photo = safePhoto(photoUrl);
-  const together = togetherLabel(startedAt, sentAt ? new Date(sentAt) : new Date());
+  const number = once ? null : monthNumber(startedAt, now);
+  const given = once ? whenGiven(givenAt, now) : null;
+  const amount = once && !giftFrom && amountCents > 0 ? dollars(amountCents) : null; // never tell someone what their gift cost
+  const opener = updateOpener({ nonprofitName, itemName, giftFrom, once, amount, given, month: number, first: firstUpdate });
   const helps = giftHelpsLines(details);
-  const allUpdates = manage && !giftFrom ? manage : null; // My sponsorships shows every update
+  const allUpdates = manage && !giftFrom && !once && !firstUpdate ? manage : null; // My sponsorships shows every update
+  const labels = answerLabels(itemName, kind, isGroup);
+  const answers = [[labels.feeling, feeling], [labels.needs, needs]].filter(([, answer]) => answer);
+  const big = number ? [`${nth(number)} month`, `with ${itemName}`] : amount ? [`${amount} gift`, given ? `given in ${given}` : ""] : null;
 
   const text = textLines([
     `Hi ${firstName},`,
     "",
-    `${itemName}'s ${month} update from ${nonprofitName}:`,
+    opener,
     "",
     `"${body}"`,
+    `From ${nonprofitName}`,
     "",
     photo ? `Photo: ${photo}\n` : "",
-    together ? `${together}: you and ${itemName}, together.` : "",
+    ...answers.map(([label, answer]) => `${label}: ${answer}`),
+    "",
     `${helps.title} ${helps.text[0].toLowerCase()}${helps.text.slice(1)}`,
     "",
     allUpdates ? `See all of ${itemName}'s updates: ${allUpdates}\n` : "",
@@ -443,16 +438,15 @@ export function updateEmail(details) {
     wall.text,
   ]);
 
-  const numbers = `<div style="border-top:1px solid ${LINE};border-bottom:1px solid ${LINE};margin:0 0 24px">
-      ${together ? `<div style="padding:16px 0;border-bottom:1px solid ${LINE}">
-        <p style="margin:0;font-family:${HEADLINE};font-weight:700;font-size:30px;letter-spacing:-0.018em;color:${INK}">${e(together)}</p>
-        <p style="margin:4px 0 0;font-family:${SANS};font-size:14px;color:${INK_SOFT}">you and ${e(itemName)}, together</p>
-      </div>` : ""}
-      <div style="padding:16px 0">
-        <p style="margin:0 0 4px;font-family:${SANS};font-weight:600;font-size:15px;color:${INK}">${e(helps.title)}</p>
-        <p style="margin:0;font-family:${SANS};font-size:14px;line-height:1.5;color:${INK_SOFT}">${e(helps.text)}</p>
-      </div>
-    </div>`;
+  const row = (inner) => `<div style="border-top:1px solid ${LINE};padding:16px 0">${inner}</div>`;
+  const rows = [
+    ...answers.map(([label, answer]) => row(`<p style="margin:0 0 4px;font-family:${SANS};font-size:14px;font-weight:600;color:${MOSS}">${e(label)}</p>
+        <p style="margin:0;font-family:${SANS};font-size:17px;line-height:1.45;color:${INK}">${e(answer)}</p>`)),
+    big ? row(`<p style="margin:0;font-family:${HEADLINE};font-weight:700;font-size:30px;letter-spacing:-0.018em;color:${INK}">${e(big[0])}</p>
+        ${big[1] ? `<p style="margin:4px 0 0;font-family:${SANS};font-size:14px;color:${INK_SOFT}">${e(big[1])}</p>` : ""}`) : "",
+    row(`<p style="margin:0 0 4px;font-family:${SANS};font-weight:600;font-size:15px;color:${INK}">${e(helps.title)}</p>
+        <p style="margin:0;font-family:${SANS};font-size:14px;line-height:1.5;color:${INK_SOFT}">${e(helps.text)}</p>`),
+  ].join("\n");
 
   const html = emailShell({
     eyebrow: nonprofitName,
@@ -460,11 +454,12 @@ export function updateEmail(details) {
     photo: photoHtml(photo, itemName, 340, photoFocus),
     body: [
       para(`Hi ${e(firstName)},`, { color: INK, size: 17 }),
+      para(e(opener)),
       quoteHtml(body),
       para(`From ${e(nonprofitName)}`, { size: 14, margin: "0 0 24px" }),
-      numbers,
+      `<div style="border-bottom:1px solid ${LINE};margin:0 0 24px">${rows}</div>`,
       allUpdates ? buttonHtml(`See all of ${itemName}'s updates`, allUpdates) : "",
-      para(`Thank you for being on ${e(itemName)}'s team.<br>${e(nonprofitName)}`, { margin: "24px 0 0" }),
+      para(`Thank you for being on ${e(itemName)}'s team.<br>${e(nonprofitName)}`, { margin: allUpdates ? "24px 0 0" : "0" }),
     ].join("\n"),
     footer: [footer.html, `<a href="${e(stopUrl)}" style="color:${INK_SOFT}">Stop updates about ${e(itemName)}</a>${wall.html}`, sentBy(nonprofitName)],
   });
@@ -480,15 +475,16 @@ export function certificateUrl(token) {
 }
 
 /** The shared simple email (a greeting, a few lines, one button), in the new look. */
-function afterSignupHtml({ eyebrow, heading, greeting, lines, quote, buttonText, buttonUrl, closing, footer, photo = "" }) {
+function afterSignupHtml({ eyebrow, heading, headingAccent = "", greeting, lines, quote, list = "", buttonText, buttonUrl, closing, footer, photo = "" }) {
   return emailShell({
     eyebrow,
-    titleHtml: e(heading),
+    titleHtml: headingAccent ? `${e(heading)} ${accent(headingAccent)}` : e(heading),
     photo,
     body: [
       greeting ? para(e(greeting), { color: INK, size: 17 }) : "",
       ...lines.map((line) => para(e(line))),
       quote ? quoteHtml(quote) : "",
+      list,
       buttonUrl ? `<div style="margin:8px 0 0">${buttonHtml(buttonText, buttonUrl)}</div>` : "",
       closing ? para(`${e(closing[0])}<br>${e(closing[1])}`, { margin: "24px 0 0" }) : "",
     ].join("\n"),
@@ -636,66 +632,79 @@ export function giftEmail(details) {
   return { subject, text, html };
 }
 
+/** The link straight to one dog's (or program's) update page. It asks for the normal sign-in if needed. */
+export function writeUpdateUrl(itemId) {
+  return `${SITE_URL}/update.html?item=${encodeURIComponent(itemId)}`;
+}
+
+const people = (n) => `${n} sponsor${n === 1 ? "" : "s"}`;
+const COUNT_WORDS = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten"];
+const OWNER_FOOTER = "Sent by Cover. You get this because you run a sponsor page.";
+
+/** One row per dog waiting for an update: its photo, its name, how many sponsors, and its own button. rows: [{ id, name, photoUrl, photoFocus, sponsors }] */
+function updateRows(rows) {
+  const cell = "padding:14px 0;vertical-align:middle";
+  const html = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;border-bottom:1px solid ${LINE}">${rows.map((r) => {
+    const photo = safePhoto(r.photoUrl);
+    return `<tr style="border-top:1px solid ${LINE}">
+      ${photo ? `<td width="70" style="${cell}"><img src="${e(photo)}" alt="" width="56" height="56" style="display:block;width:56px;height:56px;object-fit:cover;object-position:${e(r.photoFocus ?? "50% 38%")}"></td>` : ""}
+      <td${photo ? "" : ' colspan="2"'} style="${cell};font-family:${SANS};font-size:17px;font-weight:600;color:${INK}">${e(r.name)}<br><span style="font-size:14px;font-weight:400;color:${INK_SOFT}">${people(r.sponsors)}</span></td>
+      <td align="right" style="${cell};white-space:nowrap">${buttonHtml("Write update", writeUpdateUrl(r.id))}</td></tr>`;
+  }).join("")}</table>`;
+  return { html, text: rows.flatMap((r) => [`${r.name} (${people(r.sponsors)}): ${writeUpdateUrl(r.id)}`]).join("\n") };
+}
+
+/** "Two dogs have sponsors waiting to hear from you." or "Falkor has 6 sponsors waiting to hear from you." */
+function whoIsWaiting(rows, one) {
+  if (rows.length === 1) return `${rows[0].name} has ${rows[0].sponsors === 1 ? "a sponsor" : people(rows[0].sponsors)} waiting to hear from you. It takes about a minute.`;
+  return `${COUNT_WORDS[rows.length] ?? rows.length} ${one || "program"}s have sponsors waiting to hear from you. Each update takes about a minute.`;
+}
+
+function ownerListEmail({ subject, eyebrow, heading, headingAccent, lines, rows }) {
+  const list = updateRows(rows);
+  const text = [...lines.flatMap((l) => [l, ""]), list.text, "", "Cover"].join("\n");
+  const html = afterSignupHtml({ eyebrow, heading, headingAccent, lines, list: list.html, footer: OWNER_FOOTER });
+  return { subject, text, html };
+}
+
 /**
  * The reminder an owner gets a week before an update month they picked.
- * details: { nonprofitName, followLabel, dueLabel, dashboardUrl, sponsorCount }
+ * details: { nonprofitName, dueLabel, one, rows (see updateRows) }
  */
-export function reminderEmail(details) {
-  const { nonprofitName, followLabel, dueLabel, dashboardUrl, sponsorCount } = details;
-  const subject = `Time for your ${dueLabel} update to sponsors`;
-  const lines = [
-    `Your sponsors are expecting their ${dueLabel} update from ${nonprofitName}. A photo and one line about each of your ${followLabel.toLowerCase()} is plenty.`,
-    `${sponsorCount === 1 ? "1 sponsor" : `${sponsorCount} sponsors`} will get it. Open your dashboard, go to ${followLabel}, and tap "Post update" on each one.`,
-  ];
-  const text = ["Hi,", "", ...lines.flatMap((l) => [l, ""]), `Your dashboard: ${dashboardUrl}`, "", "Cover"].join("\n");
-  const html = afterSignupHtml({
-    eyebrow: "Cover", heading: `Your ${dueLabel} update is coming up`, greeting: "Hi,", lines,
-    buttonText: "Open my dashboard", buttonUrl: dashboardUrl, closing: null, footer: "Sent by Cover. You get this because you run a sponsor page.",
+export function reminderEmail({ nonprofitName, dueLabel, one, rows }) {
+  return ownerListEmail({
+    subject: `${dueLabel} updates for your sponsors`, eyebrow: nonprofitName, heading: "Coming up:", headingAccent: `${dueLabel} updates`,
+    lines: [whoIsWaiting(rows, one)], rows,
   });
-  return { subject, text, html };
 }
 
 /**
  * To a nonprofit's owner when a new sponsor has had no first photo after 5 days (the welcome pack
- * told them to expect one in the first week).
- * details: { nonprofitName, names: ["Falkor"], dashboardUrl }
+ * told them to expect one in the first week). details: { nonprofitName, rows }
  */
-export function firstUpdateNudgeEmail(details) {
-  const { nonprofitName, names, dashboardUrl } = details;
-  const who = nameList(names);
-  const many = (names ?? []).length > 1;
-  const subject = many ? `New sponsors are waiting for a first photo` : `${who}'s new sponsor is waiting for a first photo`;
-  const lines = [
-    `${who} ${many ? "have" : "has"} a new sponsor who hasn't had a first update yet. Their welcome email said a first photo comes in the first week.`,
-    `A photo and one line takes about a minute. Open your dashboard, find ${many ? "each one" : who}, and tap "Post update".`,
-  ];
-  const text = ["Hi,", "", ...lines.flatMap((l) => [l, ""]), `Your dashboard: ${dashboardUrl}`, "", "Cover"].join("\n");
-  const html = afterSignupHtml({
-    eyebrow: nonprofitName, heading: many ? "New sponsors are waiting" : `${who}'s new sponsor is waiting`, greeting: "Hi,", lines,
-    buttonText: "Post an update", buttonUrl: dashboardUrl, closing: null, footer: "Sent by Cover. You get this because you run a sponsor page.",
+export function firstUpdateNudgeEmail({ nonprofitName, rows }) {
+  const who = nameList(rows.map((r) => r.name));
+  const many = rows.length > 1;
+  return ownerListEmail({
+    subject: many ? "New sponsors are waiting for a first photo" : `${who}'s new sponsor is waiting for a first photo`,
+    eyebrow: nonprofitName, heading: many ? "New sponsors are waiting" : `${who}'s new sponsor is waiting`,
+    lines: [
+      `${who} ${many ? "have" : "has"} a new sponsor who hasn't had a first update yet. Their welcome email said a first photo comes in the first week.`,
+      many ? "Each update takes about a minute." : "It takes about a minute.",
+    ],
+    rows,
   });
-  return { subject, text, html };
 }
 
 /**
  * The monthly reminder, 5 days before the month ends, for every dog (or program) with sponsors and no update yet that month.
- * details: { nonprofitName, monthLabel, names: ["Falkor", "Becky"], dashboardUrl }
+ * details: { nonprofitName, monthLabel, one, rows }
  */
-export function monthlyReminderEmail(details) {
-  const { nonprofitName, monthLabel, names, dashboardUrl } = details;
-  const who = nameList(names);
-  const many = (names ?? []).length > 1;
-  const subject = `Time for ${monthLabel} updates to your sponsors`;
-  const lines = [
-    `${who} ${many ? "have" : "has"} sponsors waiting on a ${monthLabel} update. There are 5 days left in the month.`,
-    `${many ? "A photo and one line each is plenty, about a minute per update." : "A photo and one line is plenty, about a minute."} Open your dashboard and tap "Post update".`,
-  ];
-  const text = ["Hi,", "", ...lines.flatMap((l) => [l, ""]), `Your dashboard: ${dashboardUrl}`, "", "Cover"].join("\n");
-  const html = afterSignupHtml({
-    eyebrow: nonprofitName, heading: `${monthLabel} updates are due`, greeting: "Hi,", lines,
-    buttonText: "Open my dashboard", buttonUrl: dashboardUrl, closing: null, footer: "Sent by Cover. You get this because you run a sponsor page.",
+export function monthlyReminderEmail({ nonprofitName, monthLabel, one, rows }) {
+  return ownerListEmail({
+    subject: `${monthLabel} updates for your sponsors`, eyebrow: nonprofitName, heading: "Time for", headingAccent: `${monthLabel} updates`,
+    lines: [whoIsWaiting(rows, one)], rows,
   });
-  return { subject, text, html };
 }
 
 // ---------- Stripe alerts and gift confirmations (Nov 25, 2026) ----------
@@ -713,6 +722,21 @@ export function stripeAlertEmail(details) {
     eyebrow: nonprofitName, heading: "Stripe needs one more thing", greeting: "Hi,", lines,
     buttonText: "Open Payments & payouts", buttonUrl: dashboardUrl, closing: null,
     footer: "Sent by Cover. You get this because you run a sponsor page on Cover.",
+  });
+  return { subject, text, html };
+}
+
+/**
+ * To Cover's admins: everything new that needs a person, in one email.
+ * details: { messages, hqUrl }
+ */
+export function coverAlertEmail({ messages, hqUrl }) {
+  const count = messages.length;
+  const subject = count === 1 ? "Cover: 1 thing needs a look" : `Cover: ${count} things need a look`;
+  const text = [...messages.flatMap((m) => [m, ""]), `Open HQ: ${hqUrl}`].join("\n");
+  const html = afterSignupHtml({
+    eyebrow: "Cover HQ", heading: count === 1 ? "1 thing needs a look" : `${count} things need a look`, greeting: null, lines: messages,
+    buttonText: "Open HQ", buttonUrl: hqUrl, closing: null, footer: "Sent once for each problem. You get this because you run Cover.",
   });
   return { subject, text, html };
 }
@@ -752,4 +776,108 @@ export function giftSetEmail(details) {
     footer: `${footer.html ? `${footer.html}<br>` : ""}${sentBy(nonprofitName)}`,
   });
   return { subject, text, html };
+}
+
+// ---------- Card emails (payment recovery, Nov 20; brought up to date Dec 8, 2026) ----------
+// When a gift's card fails, Stripe retries it by itself. Cover sends at most three short emails:
+// "didn't go through" right away, one reminder a week later, and a goodbye if the gift ends.
+// They're about money the sponsor set up, so they go out even when updates are off, and they
+// carry no unsubscribe link. Never: "action required", "urgent", "final notice", bank error codes.
+
+/** The three card emails, in the order a sponsor can get them (stage 1, 2, 3). */
+export const CARD_NOTICE_KINDS = ["card_failed", "card_reminder", "card_closed"];
+
+const CARD_HELP_LINE = "Questions? Just reply to this email.";
+
+/** The nonprofit's page, to start a new gift: covergiving.com/give.html?org=their-link (forwards to the new page). */
+export function giveUrl(slug) {
+  return `${SITE_URL}/give.html?org=${encodeURIComponent(String(slug ?? ""))}`;
+}
+
+/** The words for one card email. stage: 1 first notice, 2 reminder, 3 goodbye. */
+function cardNoticeWords(stage, { nonprofitName, kind, one, itemName, amountCents, interval }) {
+  const often = interval === "year" ? "yearly" : "monthly";
+  const gift = `${Number(amountCents) > 0 ? `${dollars(amountCents)} ` : ""}${often} gift to ${nonprofitName}`;
+  const sponsoring = itemName ? `sponsoring ${itemName}` : `supporting ${nonprofitName}`;
+  const everyone = kind === "animal" ? `every ${one || "animal"}` : "everyone";
+  if (stage === 3) {
+    return {
+      subject: `Your ${often} gift to ${nonprofitName} has ended`,
+      heading: "Your gift has ended",
+      lines: [
+        `We couldn't charge your card, so your ${gift} has ended. You won't be charged again.`,
+        `Thank you for everything you gave. It helped ${itemName ? `${itemName} and ` : ""}${everyone} at ${nonprofitName}.`,
+        "If you'd like to start again, you can anytime.",
+      ],
+      button: "Sponsor again",
+      closing: ["With thanks,", nonprofitName],
+    };
+  }
+  if (stage === 2) {
+    return {
+      subject: `Still having trouble with your gift to ${nonprofitName}`,
+      heading: "Your card still isn't going through",
+      lines: [
+        `We still can't charge your card for your ${gift}. Your card will be tried again by itself for about another week.`,
+        `If you'd like to keep ${sponsoring}, update your card. If you'd rather stop the gift, you can do that on the same page.`,
+      ],
+      button: "Update my card",
+      stop: "Stop this gift",
+      closing: [`Thank you for ${sponsoring}.`, nonprofitName],
+    };
+  }
+  return {
+    subject: `Your gift to ${nonprofitName} didn't go through`,
+    heading: "Your gift didn't go through",
+    lines: [
+      `Your ${gift} didn't go through this time. This usually means a card expired or the bank paused the charge.`,
+      "Your card will be tried again by itself over the next few days. To fix it now, update your card. It takes about a minute.",
+    ],
+    button: "Update my card",
+    closing: [`Thank you for ${sponsoring}.`, nonprofitName],
+  };
+}
+
+/**
+ * A card email: "didn't go through" (stage 1), the 7-day reminder (2), or the goodbye when the gift
+ * ended because the card kept failing (3).
+ * details: { stage, nonprofitName, kind, one, firstName, itemName, amountCents, interval, manageUrl, restartUrl }
+ * manageUrl is the sponsor's My sponsorships link (update the card, or stop the gift); without one,
+ * the button opens My sponsorships, where they can get a fresh link. restartUrl is the nonprofit's page.
+ */
+export function cardNoticeEmail(details) {
+  const { stage, nonprofitName, firstName, manageUrl: manage, restartUrl } = details;
+  const words = cardNoticeWords(stage, details);
+  const link = stage === 3 ? restartUrl : manage || `${SITE_URL}/gifts.html`;
+  const greeting = firstName ? `Hi ${firstName},` : "Hi,";
+
+  const text = textLines([
+    greeting,
+    "",
+    ...words.lines.flatMap((line) => [line, ""]),
+    `${words.button}: ${link}`,
+    words.stop ? `${words.stop}: ${link}` : "",
+    "",
+    words.closing[0],
+    `${nonprofitName}, via Cover`,
+    "",
+    "---",
+    CARD_HELP_LINE,
+  ]);
+
+  const stopLink = words.stop
+    ? `${GAP}<a href="${e(link)}" style="font-family:${SANS};font-size:15px;color:${INK_SOFT}">${e(words.stop)}</a>`
+    : "";
+  const html = emailShell({
+    eyebrow: nonprofitName,
+    titleHtml: e(words.heading),
+    body: [
+      para(e(greeting), { color: INK, size: 17 }),
+      ...words.lines.map((line) => para(e(line))),
+      `<div style="margin:8px 0 0">${buttonHtml(words.button, link)}${stopLink}</div>`,
+      para(`${e(words.closing[0])}<br>${e(words.closing[1])}`, { margin: "24px 0 0" }),
+    ].join("\n"),
+    footer: [e(CARD_HELP_LINE), sentBy(nonprofitName)],
+  });
+  return { subject: words.subject, text, html };
 }

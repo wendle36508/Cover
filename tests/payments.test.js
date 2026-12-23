@@ -157,9 +157,28 @@ test("subscription changes map to sponsor statuses", () => {
 test("failed and paid invoices update the sponsor, in old and new Stripe shapes", () => {
   const newShape = { parent: { subscription_details: { subscription: "sub_new" } } };
   const oldShape = { subscription: "sub_old" };
-  assert.deepEqual(changesForEvent(event("invoice.payment_failed", newShape)).changes, [{ by: "subscription", id: "sub_new", set: { status: "past_due" }, notIfCanceled: true }]);
+  assert.deepEqual(changesForEvent(event("invoice.payment_failed", newShape)).changes, [
+    { by: "subscription", id: "sub_new", set: { status: "past_due", card_attempts: 1 }, onlyIfStatusIn: ["active", "past_due"] },
+  ]);
   assert.deepEqual(changesForEvent(event("invoice.paid", oldShape)).changes, [{ by: "subscription", id: "sub_old", set: { status: "active" }, notIfCanceled: true }]);
   assert.deepEqual(changesForEvent(event("invoice.payment_failed", {})).changes, []);
+});
+
+test("a failed card records Stripe's try count, and only for gifts that were paying", () => {
+  const failed = (attempt_count) => changesForEvent(event("invoice.payment_failed", { subscription: "sub_1", attempt_count })).changes[0];
+  assert.equal(failed(3).set.card_attempts, 3);
+  assert.equal(failed(0).set.card_attempts, 1);
+  assert.equal(failed(5000).set.card_attempts, 100);
+  assert.equal(failed("3").set.card_attempts, 1);
+  assert.deepEqual(failed(2).onlyIfStatusIn, ["active", "past_due"], "an ended, unstarted or one-time gift isn't marked failing");
+});
+
+test("a gift Stripe ended because the card kept failing gets the goodbye note; other cancels don't", () => {
+  const ended = (reason) => changesForEvent(event("customer.subscription.deleted", { id: "sub_1", status: "canceled", cancellation_details: { reason } })).changes[0].set;
+  assert.deepEqual(ended("payment_failed"), { status: "canceled", ended_reason: "card_failed" });
+  assert.deepEqual(ended("cancellation_requested"), { status: "canceled" });
+  assert.deepEqual(changesForEvent(event("customer.subscription.updated", { id: "sub_1", status: "unpaid", cancellation_details: { reason: "payment_failed" } })).changes[0].set,
+    { status: "past_due" }, "only an ended gift gets the goodbye");
 });
 
 test("disputes, refunds and fraud warnings are flagged for review", () => {

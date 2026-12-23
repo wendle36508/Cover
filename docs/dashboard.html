@@ -6,10 +6,10 @@
 <title>Dashboard | Cover</title>
 <link rel="icon" href="brand/icon-32.png" type="image/png" sizes="32x32"><link rel="apple-touch-icon" href="brand/icon-180.png">
 <link rel="stylesheet" href="css/cover.css">
-<link rel="stylesheet" href="css/dashboard.css?v=20261127a">
+<link rel="stylesheet" href="css/dashboard.css?v=20261224a">
 <!-- The new look (approved by Tanner, Nov 25, 2026): Cover's cream and moss, on top of the layout above. -->
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,600&family=Fraunces:ital,opsz,wght,SOFT@1,144,460,100&family=Space+Grotesk:wght@700&display=swap">
-<link rel="stylesheet" href="css/dashboard-look.css?v=20261127a">
+<link rel="stylesheet" href="css/dashboard-look.css?v=20261224a">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@700&display=swap">
 <!-- Stripe's embedded screens (sign-up, payments, payouts) must load from Stripe's own site. -->
 <script src="https://connect-js.stripe.com/v1.0/connect.js" async></script>
@@ -332,28 +332,6 @@
   </form>
 </dialog>
 
-<!-- Post an update about one dog or program: photo + one line, emailed to its sponsors -->
-<dialog class="sponsor-dialog" id="update-dialog" aria-labelledby="update-title">
-  <div class="dialog-head"><div><h2 id="update-title"></h2><p id="update-sub"></p></div><button class="dialog-close" type="button" id="update-close" aria-label="Close">×</button></div>
-  <form class="dialog-body" id="update-form" novalidate>
-    <div class="field-group">
-      <label for="u-text">What's new?</label>
-      <textarea id="u-text" name="text" maxlength="200" placeholder="Bella learned to sit today!"></textarea>
-      <div class="hint"><span id="u-count">0</span> / 200</div>
-      <div class="field-error" id="u-text-error"></div>
-    </div>
-    <div class="field-group">
-      <label>Photo (optional)</label>
-      <div class="cover-box" id="u-photo-box"><img id="u-photo-preview" alt="" hidden><span id="u-photo-empty">No photo yet</span></div>
-      <div class="btns" style="margin-top:10px"><label class="btn btn-ghost" for="u-photo-file" id="u-photo-pick">Add photo</label><button class="btn btn-ghost" type="button" id="u-photo-remove" hidden>Remove</button></div>
-      <input type="file" id="u-photo-file" accept="image/*" hidden>
-      <div class="field-error" id="u-photo-error"></div>
-    </div>
-    <button class="btn btn-primary btn-lg btn-block" type="submit" id="update-send">Send update</button>
-    <div class="field-error" id="update-error" role="alert"></div>
-  </form>
-</dialog>
-
 <!-- Share a welcome: a ready-made picture + caption for a new sponsor (look B, Tanner Nov 15) -->
 <dialog class="sponsor-dialog" id="welcome-dialog" aria-labelledby="welcome-title">
   <div class="dialog-head"><div><h2 id="welcome-title">Share a welcome</h2><p id="welcome-sub"></p></div><button class="dialog-close" type="button" id="welcome-close" aria-label="Close">×</button></div>
@@ -382,6 +360,6 @@
 </dialog>
 
 <div class="toast-msg" id="toast-msg" role="status" hidden></div>
-<script type="module" src="js/dashboard.js?v=20261127a"></script>
+<script type="module" src="js/dashboard.js?v=20261224a"></script>
 </body>
 </html>

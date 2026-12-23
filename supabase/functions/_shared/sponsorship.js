@@ -148,7 +148,7 @@ export function chargeSponsorId(charge) {
  * What to do with one verified Stripe event. Returns a list of changes for the server to apply:
  *   { by: "session" | "subscription" | "sponsor", id, set: { ...columns } }
  * with optional guards: onlyIfPending (only a pending row changes), onlyIfStatus (only a row in that
- * status changes) and notIfCanceled (a canceled sponsorship is never brought back: Stripe doesn't promise
+ * status changes), onlyIfStatusIn (only a row in one of those statuses changes) and notIfCanceled (a canceled sponsorship is never brought back: Stripe doesn't promise
  * to deliver events in order, so a late "paid" must not undo a cancel).
  * Plus needsReview for events a person should look at. Unknown events change nothing.
  */
@@ -186,18 +186,30 @@ export function changesForEvent(event) {
       changes.push({ by: "session", id: object.id, set: { status: "canceled" }, onlyIfPending: true });
       break;
     case "customer.subscription.updated":
-    case "customer.subscription.deleted":
+    case "customer.subscription.deleted": {
+      const ended = event.type === "customer.subscription.deleted";
+      const set = { status: ended ? "canceled" : statusForSubscription(object.status) };
+      // Stripe ended it because the card kept failing: the sponsor gets Cover's kind goodbye note.
+      if (ended && object.cancellation_details?.reason === "payment_failed") set.ended_reason = "card_failed";
       changes.push({
         by: "subscription",
         id: object.id,
-        set: { status: event.type === "customer.subscription.deleted" ? "canceled" : statusForSubscription(object.status) },
+        set,
         // A canceled Stripe subscription never comes back, so an older "updated" arriving late can't revive it.
-        notIfCanceled: event.type === "customer.subscription.updated",
+        notIfCanceled: !ended,
       });
       break;
+    }
     case "invoice.payment_failed": {
+      // A charge failed (Stripe retries on its own). The database starts the card clock and Cover's
+      // card emails go out from it. Only gifts that were paying count (not ended or unstarted ones).
       const subscriptionId = invoiceSubscriptionId(object);
-      if (subscriptionId) changes.push({ by: "subscription", id: subscriptionId, set: { status: "past_due" }, notIfCanceled: true });
+      const attempts = Number.isInteger(object.attempt_count) ? Math.min(Math.max(object.attempt_count, 1), 100) : 1;
+      if (subscriptionId) {
+        changes.push({
+          by: "subscription", id: subscriptionId, set: { status: "past_due", card_attempts: attempts }, onlyIfStatusIn: ["active", "past_due"],
+        });
+      }
       break;
     }
     case "invoice.paid": {
@@ -283,7 +295,9 @@ export function syncAction(sponsor, stripe, now = new Date()) {
   if (stripe.subscriptionStatus) {
     const real = statusForSubscription(stripe.subscriptionStatus);
     if (real === "pending" || real === sponsor.status) return null;
-    return { set: { status: real }, kind: "status_fixed", stripeStatus: stripe.subscriptionStatus };
+    const set = { status: real };
+    if (real === "canceled" && stripe.cancelReason === "payment_failed") set.ended_reason = "card_failed";
+    return { set, kind: "status_fixed", stripeStatus: stripe.subscriptionStatus };
   }
   if (sponsor.status !== "pending") return null;
   const paid = stripe.paymentStatus === "paid" || stripe.paymentStatus === "no_payment_required";
@@ -302,6 +316,16 @@ export function syncAction(sponsor, stripe, now = new Date()) {
     return { set: { status: "canceled" }, kind: null, stripeStatus: "expired" };
   }
   return null;
+}
+
+// ---------- Payment recovery (Nov 20) ----------
+
+/** Cover closes a gift whose card has failed this many days in a row (Stripe's default retries run 2 weeks). */
+export const CARD_CLOSE_AFTER_DAYS = 16;
+
+/** True when Stripe refused a cancel because the subscription is already gone or ended (nothing left to do). */
+export function alreadyEnded(error) {
+  return error?.code === "resource_missing" || error?.statusCode === 404 || String(error?.message ?? "").includes("canceled");
 }
 
 // ---------- Stripe key check (restricted key, Nov 18) ----------

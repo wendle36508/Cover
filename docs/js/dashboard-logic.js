@@ -200,8 +200,8 @@ export function finishSummary(name, result, adopted = false) {
   const people = (n) => `${n} sponsor${n === 1 ? "" : "s"}`;
   let text = lead;
   if (result.emailsOn === false) text += ` Emails aren't switched on yet, so ${people(moved)} weren't told.`;
-  else if (result.queued) text += ` Cover has sent a lot of email today, so ${people(result.queued)} get the news tomorrow morning.`;
   else if (result.emailed) text += ` ${people(result.emailed)} got the news and can pick a new buddy.`;
+  if (result.queued) text += ` ${people(result.queued)}${result.emailed ? " more" : ""} will get the news within a day.`;
   if (result.failed) text += ` ${result.failed} email${result.failed === 1 ? "" : "s"} didn't send.`;
   return text;
 }
@@ -356,19 +356,6 @@ export function whenText(isoTime, now = new Date()) {
 /** How many sponsors an update about this one would reach: paying, following it, updates on. */
 export function updateAudience(sponsors, itemId) {
   return sponsors.filter((s) => s.item_id === itemId && ["active", "past_due"].includes(s.status) && !s.updates_off).length;
-}
-
-/** The toast after "Send update": sent now (to how many), or scheduled for which morning. */
-export function postSummary(name, result, now = new Date()) {
-  if (!result?.sent) {
-    const when = new Date(result?.scheduledFor ?? now);
-    const day = when.toLocaleDateString("en-US", { weekday: "long", timeZone: "America/New_York" });
-    if (result?.deferred) return `Update saved. Cover has sent a lot of email today, so this one goes out ${day} morning.`;
-    return `You already sent an update about ${name} today, so this one goes out ${day} at 9am.`;
-  }
-  if (result.emailsOn === false) return `Update saved. Emails aren't switched on yet, so no one was emailed.`;
-  if (!result.sponsors) return `Update saved. ${name} has no sponsors with updates on yet, so no one was emailed.`;
-  return `Update sent to ${result.emailed} sponsor${result.emailed === 1 ? "" : "s"}.`;
 }
 
 // ---------- New sponsor pages, phase 2: what owners fill in (Nov 23) ----------

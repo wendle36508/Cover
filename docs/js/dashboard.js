@@ -7,20 +7,22 @@
 import { STRIPE_PUBLISHABLE_KEY } from "./config.js";
 import {
   amountLabel, DEFAULT_FOCUS, FACT_PICKS, MORE_PHOTOS_MAX, PHOTO_MAX_BYTES, checklist, validateItemExtras, validateSponsorSettings, clampFocus, countsByItem, fitWithin, focusFromClick, followedMost,
-  finishSummary, greeting, monthStats, nameFromFile, newestSponsors, objectPosition, photoPath, photoProblem, postSummary, slugify,
-  sponsorName, statusLabel, updateAudience, validateItem, validatePage, validateSignup, wallName, wallStatus, welcomeCandidates,
+  finishSummary, greeting, monthStats, nameFromFile, newestSponsors, objectPosition, photoPath, photoProblem, slugify,
+  sponsorName, statusLabel, validateItem, validatePage, validateSignup, wallName, wallStatus, welcomeCandidates,
   welcomeCaption, welcomeFileName, welcomeHeadline, whenText, listedSponsors
-} from "./dashboard-logic.js?v=20261127a";
+} from "./dashboard-logic.js?v=20261224a";
 import { finishSignInFromLink } from "./auth-link.js";
 import { recordTermsAgreement } from "./terms.js";
-import { canvasToPng, drawWelcome } from "./welcome-image.js?v=20261127a";
+import { takeWantedUpdate, updatePageUrl } from "./next-update.js";
+import { shrinkPhoto } from "./photos.js";
+import { canvasToPng, drawWelcome } from "./welcome-image.js?v=20261224a";
 import { applyBrand, BRAND_SWATCHES, normalizeHex, safeImageUrl, validateLook } from "./brand.js";
 import { money } from "./sponsor.js";
 import { drawQr, qrFileName, shareLink, signLink } from "./share.js";
 import { ICON_LABELS, ICON_NAMES } from "./icons.js";
 import { MONTH_SHORT, pageSettings, TEMPLATES } from "./templates.js";
 import { callServer, pageUrl, supabase } from "./supabase.js";
-import { chartDollars, drawIncomeChart } from "./income-chart.js?v=20261127a";
+import { chartDollars, drawIncomeChart } from "./income-chart.js?v=20261224a";
 import { DEMO, demoDashboard, demoIncome } from "./dashboard-demo.js";
 
 const LOGO_LONG_SIDE = 512; // logos are small on screen; this keeps them sharp on phones
@@ -483,7 +485,7 @@ function drawItems() {
       actions.append(share);
       const update = el("button", "btn btn-primary", "Post update");
       update.type = "button";
-      update.addEventListener("click", () => openPostUpdate(item));
+      update.addEventListener("click", () => location.assign(updatePageUrl(item.id)));
       actions.append(update);
       const finish = el("button", "btn btn-dark", state.nonprofit.kind === "animal" ? "Mark adopted" : "Mark finished");
       finish.type = "button";
@@ -597,27 +599,6 @@ $("share-page").addEventListener("click", () => openShare(null));
 $("share-close").addEventListener("click", () => $("share-dialog").close());
 
 // ---------- photos: shrink, turn upright, and choose the crop ----------
-
-/** Shrink a phone photo to at most 1600px on its longest side, turned upright, as a JPG. */
-async function shrinkPhoto(file) {
-  let bitmap;
-  try {
-    bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
-  } catch {
-    throw new Error(`${file.name || "That photo"} couldn't be opened. If it's an iPhone HEIC photo, share it as a JPG (or screenshot it) and try again.`);
-  }
-  const size = fitWithin(bitmap.width, bitmap.height);
-  const canvas = document.createElement("canvas");
-  canvas.width = size.width;
-  canvas.height = size.height;
-  canvas.getContext("2d").drawImage(bitmap, 0, 0, size.width, size.height);
-  bitmap.close?.();
-  for (const quality of [0.86, 0.72, 0.6]) {
-    const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", quality));
-    if (blob && blob.size <= PHOTO_MAX_BYTES) return new File([blob], "photo.jpg", { type: "image/jpeg" });
-  }
-  throw new Error("That photo is too big even after shrinking. Try another one.");
-}
 
 /** Shrink a logo to at most 512px as a PNG, so a see-through background stays see-through. */
 async function shrinkLogo(file) {
@@ -931,86 +912,6 @@ $("finish-form").addEventListener("submit", async (event) => {
     $("finish-save").textContent = state.nonprofit.kind === "animal" ? `Yes, ${item.name} was adopted` : "Mark finished";
     if (signedOutError(error)) showSignedOut();
     $("finish-error").textContent = error.message;
-  }
-});
-
-// ---------- post an update (photo + one line, emailed to that one's sponsors) ----------
-
-function drawUpdatePhoto() {
-  const src = state.updatePhoto;
-  $("u-photo-preview").hidden = !src;
-  if (src) $("u-photo-preview").src = src;
-  $("u-photo-empty").hidden = Boolean(src);
-  $("u-photo-remove").hidden = !src;
-  $("u-photo-pick").textContent = src ? "Change photo" : "Add photo";
-}
-
-let updateSession = 0;
-
-function openPostUpdate(item) {
-  updateSession += 1;
-  state.updating = item;
-  state.updatePhoto = "";
-  $("update-form").reset();
-  $("u-count").textContent = "0";
-  ["u-text-error", "u-photo-error", "update-error"].forEach((id) => ($(id).textContent = ""));
-  const reach = updateAudience(state.sponsors, item.id);
-  $("update-title").textContent = `Post an update about ${item.name}`;
-  $("update-sub").textContent = reach
-    ? `It goes to ${item.name}'s ${reach} sponsor${reach === 1 ? "" : "s"} by email.`
-    : `${item.name} has no sponsors with updates on yet. It'll be saved for later.`;
-  $("update-send").disabled = false;
-  $("update-send").textContent = "Send update";
-  drawUpdatePhoto();
-  $("update-dialog").showModal();
-  $("u-text").focus();
-}
-
-$("u-text").addEventListener("input", () => ($("u-count").textContent = String($("u-text").value.length)));
-
-$("u-photo-file").addEventListener("change", async (event) => {
-  const file = event.target.files?.[0];
-  event.target.value = "";
-  if (!file) return;
-  $("u-photo-error").textContent = photoProblem(file) ?? "";
-  if ($("u-photo-error").textContent) return;
-  $("u-photo-pick").textContent = "Uploading…";
-  $("update-send").disabled = true;
-  const session = updateSession;
-  try {
-    const url = await uploadPhoto(file);
-    if (session !== updateSession) return; // a different update box is open now
-    state.updatePhoto = url;
-  } catch (error) {
-    if (session !== updateSession) return;
-    $("u-photo-error").textContent = error.message;
-  }
-  $("update-send").disabled = false;
-  drawUpdatePhoto();
-});
-
-$("u-photo-remove").addEventListener("click", () => {
-  state.updatePhoto = "";
-  drawUpdatePhoto();
-});
-
-$("update-form").addEventListener("submit", async (event) => {
-  event.preventDefault();
-  const item = state.updating;
-  const text = $("u-text").value.trim();
-  $("u-text-error").textContent = text ? "" : "Write one line about them first.";
-  if (!text) return;
-  $("update-send").disabled = true;
-  $("update-send").textContent = "Sending…";
-  try {
-    const result = await callServer("sponsor-email", { action: "post", itemId: item.id, text, photoUrl: state.updatePhoto || null });
-    $("update-dialog").close();
-    toast(postSummary(item.name, result));
-  } catch (error) {
-    $("update-send").disabled = false;
-    $("update-send").textContent = "Send update";
-    if (signedOutError(error)) showSignedOut();
-    $("update-error").textContent = error.message;
   }
 });
 
@@ -1409,13 +1310,6 @@ $("item-form").addEventListener("change", () => (itemDirty = true));
 $("item-form").addEventListener("click", (event) => {
   if (event.target.closest("#i-facts button, #crop-wrap, #more-photos button")) itemDirty = true; // picks, crop, removing a photo
 });
-$("update-close").addEventListener("click", () => {
-  if ($("u-text").value.trim() && !confirm("Close without sending? Your update will be lost.")) return;
-  $("update-dialog").close();
-});
-$("update-dialog").addEventListener("cancel", (event) => {
-  if ($("u-text").value.trim() && !confirm("Close without sending? Your update will be lost.")) event.preventDefault();
-});
 $("finish-close").addEventListener("click", () => $("finish-dialog").close());
 $("welcome-close").addEventListener("click", () => $("welcome-dialog").close());
 $("welcome-download").addEventListener("click", downloadWelcome);
@@ -1692,6 +1586,12 @@ async function start() {
   recordTermsAgreement(supabase, state.user).catch(() => {});
   // Turn any invites for this email into access first (an owner invited by Cover lands here).
   const claimed = (await supabase.rpc("claim_my_invites")).data ?? 0;
+  // They opened "Write update" in an email and had to sign in first: take them back to that dog.
+  const wantedUpdate = takeWantedUpdate();
+  if (wantedUpdate) {
+    location.replace(updatePageUrl(wantedUpdate));
+    return;
+  }
   const [memberships, admin] = await Promise.all([
     supabase.from("staff").select("nonprofit_id, role, nonprofits(name)").order("created_at"),
     supabase.rpc("am_i_cover_admin"),

@@ -5,7 +5,7 @@ import { after, before, test } from "node:test";
 import { readFileSync } from "node:fs";
 
 import { changesForEvent, chargeSponsorId } from "../supabase/functions/_shared/sponsorship.js";
-import { giftSetEmail, linkRoomLeft, MANAGE_LINK_OWN_DAILY_CAP, pickQueuedEmails } from "../supabase/functions/_shared/email.js";
+import { giftSetEmail, linkRoomLeft, MANAGE_LINK_OWN_DAILY_CAP } from "../supabase/functions/_shared/email.js";
 import { canManagePayouts, canReplaceAccount } from "../supabase/functions/_shared/connect.js";
 import { freshDatabase, runAs } from "./support/database.js";
 
@@ -61,47 +61,12 @@ test("the webhook applies every guard and counts an event done only after proces
 });
 
 // ---------- The waiting-email queue ----------
+// How it behaves is tested for real in email-safety.test.js.
 
-const row = (id, kind = "adopted") => ({ id, kind });
-
-test("waiting emails: Stripe alerts first, then what fits today's budget", () => {
-  const due = [row(1), row(2), row(3, "stripe_alert"), row(4)];
-  assert.deepEqual(pickQueuedEmails(due, 0, 0).map((r) => r.id), [3, 1, 2, 4], "fresh day: everything, alerts first");
-  assert.deepEqual(pickQueuedEmails(due, 68, 68).map((r) => r.id), [3, 1], "2 left: the alert, then one note");
-  assert.deepEqual(pickQueuedEmails(due, 70, 85).map((r) => r.id), [3], "budget used: the alert still goes");
-  assert.deepEqual(pickQueuedEmails(due, 70, 90).map((r) => r.id), [], "at the shared cap nothing goes");
-  assert.deepEqual(pickQueuedEmails([], 10, 10), []);
-  assert.deepEqual(pickQueuedEmails(undefined, 10, 10), []);
-});
-
-test("the email job deletes only sent emails and retries the rest, with a cap", () => {
+test("every sponsor and owner email goes through the waiting line, never straight to Resend", () => {
   const ts = read("functions/sponsor-email/index.ts");
-  assert.match(ts, /const done = \[\.\.\.rows\.filter\(\(_, i\) => ids\[i\]\), \.\.\.giveUp\]/);
-  assert.match(ts, /const QUEUE_TRIES = 5;/);
-  assert.match(ts, /if \(!Deno\.env\.get\("RESEND_API_KEY"\)\) return 0;/, "emails off: nothing burns its tries");
-  assert.doesNotMatch(ts, /delete\(\)\.in\("id", due\.map/, "no more deleting everything that was due");
-});
-
-test("adoption notes are queued before sending, so a failure is retried", () => {
-  const ts = read("functions/sponsor-email/index.ts");
-  const finish = ts.slice(ts.indexOf("async function finish("), ts.indexOf("/** Gift details for these sponsors"));
-  assert.ok(finish.indexOf('from("queued_emails").insert') > 0);
-  assert.ok(finish.indexOf('from("queued_emails").insert') < finish.indexOf("deliverQueued("));
-  assert.doesNotMatch(finish, /sendAll\(/, "never sent straight from memory");
-});
-
-test("an update that fails after being claimed goes back in the queue", () => {
-  const ts = read("functions/sponsor-email/index.ts");
-  assert.match(ts, /progress\.emailsSent \? \{ status: "sent", sent_at: new Date\(\)\.toISOString\(\) \} : \{ status: "queued", send_after: retryAt \}/);
-  assert.match(ts, /if \(result\.retryAt\) return \{ sent: false, scheduledFor: result\.retryAt, emailed: 0 \};/);
-  assert.match(ts, /results\.push\(\.\.\.chunk\.map\(\(\) => null\)\);/, "a thrown batch counts as not sent; the next batch still goes");
-});
-
-test("failed welcome and gift emails are retried up to 3 times", () => {
-  const ts = read("functions/sponsor-email/index.ts");
-  assert.match(ts, /const SIGNUP_EMAIL_TRIES = 3;/);
-  assert.match(ts, /if \(emailsOn\) await retryFailedSignups\(column, rows\.filter\(\(_, i\) => !ids\[i\]\), logKind\);/);
-  assert.match(ts, /update\(\{ \[column\]: null \}\)/);
+  assert.doesNotMatch(ts, /api\.resend\.com/);
+  assert.doesNotMatch(ts, /from\("queued_emails"\)\.(insert|upsert)/, "saved only by the database functions that also mark who was handled");
 });
 
 // ---------- My sponsorships links ----------
@@ -111,7 +76,8 @@ test("links have their own daily cap and don't eat the welcome budget", () => {
   assert.equal(linkRoomLeft(50, MANAGE_LINK_OWN_DAILY_CAP - 1), true);
   assert.equal(linkRoomLeft(50, MANAGE_LINK_OWN_DAILY_CAP), false, "own cap");
   assert.equal(linkRoomLeft(90, 0), false, "shared cap");
-  assert.match(read("functions/sponsor-email/index.ts"), /if \(!withLinks\) query = query\.neq\("kind", "manage_link"\);/);
+  assert.equal(linkRoomLeft(5000, 300, null), true, "a paid plan has no daily limit");
+  assert.equal(linkRoomLeft(189, 0, 200), true, "the caps follow the plan's limit");
 });
 
 test("the link form answers 'sent' the same way whatever happens, so it never reveals who gives", () => {

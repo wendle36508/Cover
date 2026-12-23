@@ -1,0 +1,69 @@
+/* owner-update.css - the one-minute owner update, made for a phone (mockup approved by Tanner, Dec 23, 2026).
+   Cream and moss, square edges, thin lines. On a computer it's the same page in a narrow column. */
+
+:root { --ink: #2B2A26; --soft: #5D5B56; --moss: #4B5A2A; --deep: #2F3A24; --cream: #F4EFE6; --paper: #FAF7F1; --line: #D9D2C3; --edge: #8D8A6C; --outside: #E9E3D7; }
+* { box-sizing: border-box; margin: 0; }
+[hidden] { display: none !important; }
+body { background: var(--outside); color: var(--ink); font-family: "DM Sans", Helvetica, sans-serif; font-size: 16px; line-height: 1.5; -webkit-font-smoothing: antialiased; }
+.sheet { max-width: 480px; min-height: 100vh; min-height: 100dvh; margin: 0 auto; background: var(--cream); }
+.pad { padding: 20px; }
+h1 { font-family: "Space Grotesk", Helvetica, sans-serif; font-weight: 700; letter-spacing: -.018em; line-height: 1.15; font-size: 26px; overflow-wrap: anywhere; }
+h2 { font-size: 16px; font-weight: 600; margin-bottom: 10px; }
+.accent { font-family: "Fraunces", Georgia, serif; font-style: italic; font-weight: 460; letter-spacing: 0; color: var(--moss); }
+.quiet-text { color: var(--soft); }
+
+.btn { display: block; width: 100%; min-height: 52px; padding: 13px 16px; border: 0; background: var(--moss); color: var(--cream); font: 600 17px/1.5 "DM Sans", Helvetica, sans-serif; text-align: center; text-decoration: none; cursor: pointer; }
+.btn:disabled { opacity: .6; cursor: default; }
+.quiet { display: block; width: 100%; min-height: 44px; padding: 11px 0; border: 0; background: none; color: var(--moss); font: 600 15px/1.5 "DM Sans", Helvetica, sans-serif; text-align: center; text-decoration: none; cursor: pointer; }
+:is(a, button, input, textarea):focus-visible, .hidden-input:focus-visible + * { outline: 3px solid var(--moss); outline-offset: 2px; }
+.sticky { position: sticky; bottom: 0; background: var(--cream); border-top: 1px solid var(--line); padding: 14px 20px calc(14px + env(safe-area-inset-bottom)); }
+.error { color: #9A2B1B; font-size: 15px; }
+.error:empty { display: none; }
+.sticky .error { margin-bottom: 10px; }
+.note { color: var(--soft); font-size: 15px; margin: 8px 0 0; }
+.sticky .note { margin: 0 0 10px; }
+
+/* The photo and three questions */
+.photo-box { position: relative; display: grid; place-items: center; height: 205px; background: var(--paper); border: 1px dashed var(--edge); cursor: pointer; overflow: hidden; }
+.photo-box span { font-weight: 600; font-size: 17px; color: var(--moss); }
+.photo-box img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 38%; }
+.photo-box.has-photo { border: 0; }
+.photo-box.has-photo span { position: absolute; right: 14px; bottom: 14px; padding: 10px 13px; background: var(--paper); border: 1px solid #BDB49F; color: var(--ink); font-size: 15px; }
+.hidden-input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.photo-box:has(+ .hidden-input:focus-visible) { outline: 3px solid var(--moss); outline-offset: -3px; }
+#write .pad { padding-top: 16px; padding-bottom: 28px; }
+fieldset { border: 0; padding: 0; margin-top: 24px; min-width: 0; }
+.question { display: block; padding: 0; font-weight: 600; font-size: 17px; margin: 20px 0 8px; }
+legend.question { margin-top: 0; }
+.optional { font-weight: 400; font-size: 14px; color: var(--soft); }
+textarea, input[type="text"] { display: block; width: 100%; padding: 12px 14px; border: 1px solid var(--edge); border-radius: 0; background: var(--paper); color: var(--ink); font: 400 16px/1.45 "DM Sans", Helvetica, sans-serif; -webkit-appearance: none; appearance: none; }
+textarea { min-height: 88px; resize: vertical; }
+textarea::placeholder { color: #6F6C64; }
+.taps { display: flex; flex-wrap: wrap; gap: 8px; }
+.tap { min-height: 44px; padding: 9px 13px; border: 1px solid var(--edge); background: var(--paper); color: var(--ink); font: 400 15px/1.5 "DM Sans", Helvetica, sans-serif; cursor: pointer; }
+.tap[aria-pressed="true"] { background: var(--moss); border-color: var(--moss); color: var(--cream); font-weight: 600; }
+.taps + input[type="text"] { margin-top: 8px; }
+
+/* Exactly what they'll get */
+.bar { background: var(--deep); color: var(--cream); padding: 14px 20px; }
+.bar h1 { font: 600 16px/1.5 "DM Sans", Helvetica, sans-serif; letter-spacing: 0; }
+.bar p { font-size: 14px; color: #C9CDB8; }
+.bar p:empty { display: none; }
+#email { display: block; width: 100%; height: 900px; border: 0; pointer-events: none; }
+
+/* Done, and the plain messages */
+.done { padding-top: 64px; }
+.done h1 { font-size: 34px; margin-bottom: 12px; }
+.done > p, .message > p { font-size: 17px; color: var(--soft); }
+.done h2 { margin-top: 36px; }
+.done > .quiet { text-align: left; margin-top: 12px; }
+.message { padding-top: 48px; }
+.message p { margin: 12px 0 24px; }
+.message .btn + #message-rows:not(:empty) { margin-top: 32px; }
+.dog { display: flex; align-items: center; gap: 14px; border-top: 1px solid var(--line); padding: 14px 0; }
+.dog:last-child { border-bottom: 1px solid var(--line); }
+.dog img { width: 56px; height: 56px; object-fit: cover; flex: none; }
+.dog div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.dog b { display: block; font-weight: 600; font-size: 17px; }
+.dog span { font-size: 14px; color: var(--soft); }
+.dog .btn { width: auto; min-height: 44px; flex: none; font-size: 15px; padding: 10px 15px; }
