@@ -35,8 +35,8 @@ test("one email gets 5 tries an hour, then is held back", async () => {
   assert.equal(await check("a9", "f"), "ok", "a different email from that IP is fine");
 });
 
-test("one IP gets 10 tries an hour", async () => {
-  for (let i = 0; i < 10; i += 1) assert.equal(await check("b", `m${i}`), "ok");
+test("one IP gets 40 tries an hour (an adoption event on one Wi-Fi)", async () => {
+  for (let i = 0; i < 40; i += 1) assert.equal(await check("b", `m${i}`), "ok");
   assert.equal(await check("b", "m99"), "ip");
 });
 

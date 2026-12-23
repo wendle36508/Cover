@@ -4,7 +4,7 @@
 // Then the same robot check and Stripe card form as today's checkout, on the nonprofit's own account.
 // The server checks everything again (create-sponsorship).
 
-import { buttonText, dollars, frequency, frequencyNote, FREQUENCIES, GIFTS_READY, latestGiftDay, readAmount, todayIso } from "./checkout-logic.js";
+import { buttonText, dollars, frequency, frequencyNote, FREQUENCIES, GIFTS_READY, latestGiftDay, readAmount, todayIso } from "./checkout-logic.js?v=20261224b";
 import { STRIPE_PUBLISHABLE_KEY, TURNSTILE_SITE_KEY } from "./config.js";
 import { coveredTotalCents, formatCents } from "./fees.js";
 import { startSponsorship } from "./live.js";

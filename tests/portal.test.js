@@ -96,6 +96,14 @@ test("a new amount keeps the same product and starts with the next charge", () =
 
 // ---------- What the page shows ----------
 
+test("a one-time gift: shown with its amount and one payment, and nothing to change", () => {
+  const sponsor = { id: "o", status: "gave_once", interval: "once", amount_cents: 5000, monthly_cents: 5000, stripe_subscription_id: null, created_at: "2026-12-20T15:00:00Z", first_name: "Omar" };
+  assert.deepEqual(visibleSponsorships([sponsor, { ...sponsor, id: "refunded", status: "canceled" }]).map((r) => r.id), ["o"]);
+  const view = giftView({ sponsor, nonprofit: { name: "Harbor Paws" }, item: null, choices: [], stripe: null });
+  assert.deepEqual([view.interval, view.giftCents, view.canChange, view.nextCharge], ["once", 5000, false, null]);
+  assert.deepEqual(view.payments, [{ date: sponsor.created_at, amountCents: 5000, status: "Paid", paid: true, receiptUrl: null }]);
+});
+
 test("only gifts Stripe set up are shown (a closed card form isn't a gift)", () => {
   const rows = [
     { id: "a", status: "active", stripe_subscription_id: "sub_a" },

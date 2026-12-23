@@ -37,9 +37,13 @@ export function subscriptionInterval(subscription) {
   return giftItem(subscription)?.price?.recurring?.interval === "year" ? "year" : "month";
 }
 
-/** Gifts worth showing: anything Stripe set up. A "pending" row with no subscription is a card form someone closed. */
+/**
+ * Gifts worth showing: anything Stripe set up, and one-time gifts (they never have a subscription).
+ * A "pending" row with no subscription is a card form someone closed.
+ */
 export function visibleSponsorships(rows) {
-  return (rows ?? []).filter((row) => row.stripe_subscription_id && ["active", "past_due", "canceled", "pending"].includes(row.status));
+  return (rows ?? []).filter((row) => row.status === "gave_once"
+    || (row.stripe_subscription_id && ["active", "past_due", "canceled", "pending"].includes(row.status)));
 }
 
 /** Gifts that can still be changed (not canceled). */
@@ -182,7 +186,7 @@ export function giftView({ sponsor, nonprofit, item, choices, stripe, certificat
       logo: page.logo ?? null,
       brandColor: page.brandColor ?? null,
     },
-    interval: sponsor.interval === "year" ? "year" : "month",
+    interval: ["year", "once"].includes(sponsor.interval) ? sponsor.interval : "month",
     holderName: holderName(sponsor),
     certificateUrl,
     updates: (updates ?? []).map((u) => ({ date: u.sent_at, text: u.body ?? "", photoUrl: httpsOnly(u.photo_url) })),
@@ -192,7 +196,10 @@ export function giftView({ sponsor, nonprofit, item, choices, stripe, certificat
     choices: (choices ?? []).map((choice) => ({ id: choice.id, name: choice.name, photoUrl: choice.photo_url ?? null })),
     card: cardSummary(subscription),
     nextCharge: nextChargeDate(subscription),
-    payments: paymentRows(stripe?.invoices),
+    // A one-time gift has no invoice list; it is its own single payment (Stripe emailed the receipt).
+    payments: sponsor.status === "gave_once"
+      ? [{ date: sponsor.created_at, amountCents: sponsor.amount_cents ?? sponsor.monthly_cents, status: "Paid", paid: true, receiptUrl: null }]
+      : paymentRows(stripe?.invoices),
     stripeReached: Boolean(stripe),
   };
 }

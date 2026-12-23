@@ -143,6 +143,6 @@ test("the reminder email tells the owner what to do", () => {
 test("checkout now offers gifts and promises the certificate", () => {
   assert.equal(CERTIFICATE_READY, true);
   assert.equal(GIFTS_READY, true);
-  assert.equal(frequencyNote("once", "Burt"), "You'll get a thank-you and Burt's photo certificate.");
+  assert.equal(frequencyNote("once", "Burt"), "You'll get a thank-you, Burt's photo certificate and Burt's updates.");
   assert.equal(receiveList(pageSettings({ kind: "animal" }))[0], "A photo certificate to keep or print");
 });

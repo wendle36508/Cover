@@ -6,7 +6,7 @@
 // Until the new checkout (phase 3), the Sponsor buttons open the current checkout on give.html.
 
 import { applyBrand, applyTheme, safeImageUrl } from "./brand.js?v=20261125b";
-import { openCheckout, setUpCheckout, showReturnThanks } from "./checkout.js?v=20261127a";
+import { openCheckout, setUpCheckout, showReturnThanks } from "./checkout.js?v=20261224b";
 import { loadLiveOrg } from "./live.js?v=20261125b";
 import { shareLink } from "./share.js";
 import { browseList, factChips, filterOptions, heroWords, profileHeading, profileLabels, readView, sampleOrg, shortIntro, SORTS, viewLink } from "./sponsor-page-logic.js?v=20261126a";

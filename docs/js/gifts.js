@@ -11,7 +11,7 @@ import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL, TURNSTILE_SITE_KEY } from "./co
 import {
   amountLabel, demoGifts, giftName, money, monthYear, paymentsFeed, pickToken, readDollars, shortDate, statusInfo, summaryLine, togetherLabel, TOKEN_KEY,
   updatesFeed,
-} from "./gifts-logic.js?v=20261127a";
+} from "./gifts-logic.js?v=20261224b";
 import { itemSlug } from "./sponsor.js";
 
 const $ = (id) => document.getElementById(id);
@@ -358,12 +358,13 @@ function teamCard(gift) {
   const org = el("span", "org", gift.nonprofit.name);
   const status = statusInfo(gift.status);
   if (gift.status === "past_due") org.append(el("span", "pill warn", status.label));
-  if (!gift.canChange) org.append(el("span", "pill ended", "Ended"));
+  const once = gift.interval === "once" && gift.status === "gave_once"; // given once: nothing to end or change
+  if (!gift.canChange && !once) org.append(el("span", "pill ended", "Ended"));
   const facts = el("div", "facts");
   const count = gift.updates?.length ?? 0;
   facts.append(
-    factPair(togetherLabel(gift.startedAt) || "New", "together"),
-    factPair(money(gift.giftCents ?? gift.monthlyCents), gift.interval === "year" ? "a year" : "a month"),
+    once ? factPair(shortDate(gift.startedAt), "given") : factPair(togetherLabel(gift.startedAt) || "New", "together"),
+    factPair(money(gift.giftCents ?? gift.monthlyCents), once ? "one time" : gift.interval === "year" ? "a year" : "a month"),
     factPair(String(count), count === 1 ? "update" : "updates"),
   );
   const links = el("div", "links");
@@ -588,7 +589,7 @@ function keepSection() {
     card.target = "_blank";
     card.rel = "noopener";
     card.append(focusedPhoto(gift.following?.photoUrl, "", gift.following?.focus), el("i", "", gift.holderName || data.firstName || ""),
-      el("span", "", `sponsors ${giftName(gift)}`));
+      el("span", "", `${gift.interval === "once" ? "helped" : "sponsors"} ${giftName(gift)}`));
     certs.append(card);
   }
   if (certs.children.length) left.append(certs);

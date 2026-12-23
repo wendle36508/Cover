@@ -1,6 +1,7 @@
 // A practice copy of everything outside Cover's server functions, on this computer only:
 //   * Supabase's database web service (just the requests Cover makes), over the real migrations in PGlite
 //   * Supabase's sign-in service (a token is simply "user:<id>")
+//   * Stripe, when a run sets state.stripe (tests/support/practice-stripe.js)
 //   * Resend, which keeps every "email" in memory and remembers idempotency keys like the real one
 // Real function code can run against it with nothing live touched and no email able to leave.
 
@@ -38,7 +39,7 @@ const columnsSql = (select) => (!select || select === "*" ? "*" : select.split("
 const toParam = (v) => (v !== null && typeof v === "object" ? JSON.stringify(v) : v);
 
 export async function startPracticeServer(db) {
-  const state = { emails: [], keys: new Map(), resendCalls: 0, resendTrouble: () => null, longestUrl: 0 };
+  const state = { stripe: null, emails: [], keys: new Map(), resendCalls: 0, resendTrouble: () => null, longestUrl: 0 };
   let line = Promise.resolve(); // one database connection, so requests take turns
   const inTurn = (work) => (line = line.then(work, work));
 
@@ -117,7 +118,8 @@ export async function startPracticeServer(db) {
     state.longestUrl = Math.max(state.longestUrl, request.url.length);
     let result;
     try {
-      if (url.pathname.startsWith("/resend/")) result = resend(request, url, text);
+      if (url.pathname.startsWith("/stripe/") && state.stripe) result = state.stripe.answer(request, url, text);
+      else if (url.pathname.startsWith("/resend/")) result = resend(request, url, text);
       else if (url.pathname.startsWith("/auth/v1/admin/users/")) {
         const { rows } = await inTurn(() => db.query("select id, email from auth.users where id = $1", [url.pathname.split("/").pop()]));
         result = rows[0] ? { body: rows[0] } : { status: 404, body: { message: "User not found" } };

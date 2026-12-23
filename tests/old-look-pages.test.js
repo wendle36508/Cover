@@ -51,7 +51,7 @@ test("on a sample page, Sponsor explains instead of opening checkout", () => {
   assert.equal((js.match(/openCheckout\(/g) ?? []).length, 1, "no other way into checkout");
   assert.match(js, /org \?\?= sampleOrg\(/, "real nonprofits are looked up first");
   assert.match(js, /Sample page\. This nonprofit is made up, so nothing here is charged\./);
-  assert.match(read("sponsor.html"), /js\/sponsor-page\.js\?v=20261127b/);
+  assert.match(read("sponsor.html"), /js\/sponsor-page\.js\?v=20261224b/);
   assert.match(read("sponsor.html"), /css\/sponsor\.css\?v=20261127b/);
 });
 

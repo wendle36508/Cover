@@ -70,6 +70,9 @@ test("My sponsorships: the summary line under Hi Sarah", async () => {
   const pantry = { canChange: true, interval: "month", giftCents: 1500, following: null, nonprofit: { name: "Pantry", kind: "program", one: "program" } };
   assert.equal(summaryLine([falkor, pantry]), "You have 2 sponsorships at 2 nonprofits, $40 a month in all. Thank you.");
   assert.equal(summaryLine([{ ...falkor, canChange: false }]), "Thank you for everything you've given.");
+  const once = { ...falkor, canChange: false, interval: "once", status: "gave_once", giftCents: 5000 };
+  assert.equal(summaryLine([once]), "You gave $50 to Lucky Pup Rescue. Thank you.");
+  assert.equal(summaryLine([once, falkor]), "You sponsor Falkor at Lucky Pup Rescue, $25 a month. Thank you.", "a monthly gift leads");
 });
 
 test("My sponsorships: time together, amounts, and the updates and receipts lists", async () => {

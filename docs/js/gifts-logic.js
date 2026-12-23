@@ -79,6 +79,11 @@ export function togetherLabel(startIso, now = new Date()) {
  */
 export function summaryLine(gifts) {
   const going = (gifts ?? []).filter((g) => g.canChange);
+  const once = (gifts ?? []).filter((g) => g.interval === "once" && g.status === "gave_once");
+  if (!going.length && once.length) {
+    const orgs = [...new Set(once.map((g) => g.nonprofit.name))];
+    return `You gave ${money(once.reduce((sum, g) => sum + (g.giftCents ?? 0), 0))} to ${orgs.length === 1 ? orgs[0] : `${orgs.length} nonprofits`}. Thank you.`;
+  }
   if (!going.length) return "Thank you for everything you've given.";
   const orgs = [...new Set(going.map((g) => g.nonprofit.name))];
   const ones = [...new Set(going.map((g) => (g.following ? g.nonprofit.one || "" : "")))];

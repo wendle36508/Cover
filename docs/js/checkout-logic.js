@@ -51,6 +51,6 @@ export const GIFTS_READY = true;
 
 /** What one-time givers get, and what ongoing sponsors get (shown under the amount box). */
 export function frequencyNote(key, itemName, certificateReady = CERTIFICATE_READY) {
-  if (key === "once") return certificateReady ? `You'll get a thank-you and ${itemName}'s photo certificate.` : "You'll get a thank-you and a receipt.";
+  if (key === "once") return certificateReady ? `You'll get a thank-you, ${itemName}'s photo certificate and ${itemName}'s updates.` : "You'll get a thank-you and a receipt.";
   return "Any amount from $5. You can change it or cancel anytime.";
 }
