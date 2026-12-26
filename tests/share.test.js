@@ -40,19 +40,19 @@ test("share links and where they lead", () => {
 test("a dog's card: their name, tag and photo, and it opens their own page", () => {
   const card = cardFor(LUCKY, "burt");
   assert.equal(card.title, "Sponsor Burt at Lucky Pup Rescue");
-  assert.equal(card.description, "Learning leash manners. Sponsor Burt for $25 a month and get photos and news. Every gift goes into one fund for everyone at Lucky Pup Rescue.");
+  assert.equal(card.description, "Learning leash manners. Give any amount from $5, monthly, yearly or one time, and get photos and news. Every gift goes into one fund for everyone at Lucky Pup Rescue.");
   assert.equal(card.image, LUCKY.items[0].photo_url);
   assert.equal(card.shareUrl, "https://go.covergiving.com/lucky-pup-rescue/burt");
   assert.equal(card.destination, "https://covergiving.com/give.html?org=lucky-pup-rescue&dog=burt");
   const noPhoto = cardFor(LUCKY, "mr-bean");
   assert.equal(noPhoto.image, LUCKY.cover_photo, "no photo of their own: the cover photo");
-  assert.match(noPhoto.description, /^Sponsor Mr\. Bean for \$25/, "no tag: starts with the ask");
+  assert.match(noPhoto.description, /^Give any amount from \$5/, "no tag: starts with the ask");
 });
 
 test("the nonprofit's card, and an unknown dog falls back to it", () => {
   const card = cardFor(LUCKY);
   assert.equal(card.title, "Sponsor a dog at Lucky Pup Rescue");
-  assert.match(card.description, /^Monthly sponsorship for \$25 a month\. Pick a dog to follow/);
+  assert.match(card.description, /^Give any amount from \$5, monthly, yearly or one time\. Pick a dog to follow/);
   assert.equal(card.image, LUCKY.cover_photo);
   assert.deepEqual(cardFor(LUCKY, "nobody"), card);
   const plain = cardFor({ slug: "pantry", name: "Pantry", nav_label: null, price_cents: 0, items: [{ name: "Meals", photo_url: "https://x/m.jpg" }] });

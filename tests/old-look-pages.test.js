@@ -49,18 +49,18 @@ test("on a sample page, Sponsor explains instead of opening checkout", () => {
   const js = read("js/sponsor-page.js");
   assert.match(js, /org\.sample \? showSampleNote\(item\) : openCheckout\(org, item\)/);
   assert.equal((js.match(/openCheckout\(/g) ?? []).length, 1, "no other way into checkout");
-  assert.match(js, /org \?\?= sampleOrg\(/, "real nonprofits are looked up first");
+  assert.match(js, /org = sampleOrg\(slug, ORGS\); \/\/ the "See a sample page" links/, "samples only open by name");
   assert.match(js, /Sample page\. This nonprofit is made up, so nothing here is charged\./);
-  assert.match(read("sponsor.html"), /js\/sponsor-page\.js\?v=20261224b/);
-  assert.match(read("sponsor.html"), /css\/sponsor\.css\?v=20261127b/);
+  assert.match(read("sponsor.html"), /js\/sponsor-page\.js\?v=20261226a/);
+  assert.match(read("sponsor.html"), /css\/sponsor\.css\?v=20261226a/);
 });
 
 test("the sample links go straight to the new page, and old sample links forward there", () => {
   const nonprofits = read("nonprofits.html");
   for (const slug of ["rescue", "youth", "pantry"]) assert.match(nonprofits, new RegExp(`href="sponsor\\.html\\?org=${slug}"`));
   assert.doesNotMatch(nonprofits, /give\.html\?org=/);
-  assert.match(read("js/give.js"), /forward = Object\.hasOwn\(ORGS, requestedSlug\);/);
-  assert.match(read("give.html"), /js\/give\.js\?v=20261127a/);
+  assert.match(read("js/give.js"), /forward = Object\.hasOwn\(ORGS, requestedSlug\) \|\|/);
+  assert.match(read("give.html"), /js\/give\.js\?v=20261226a/);
 });
 
 test("the printable sign: new look, the nonprofit's color, and any amount", () => {

@@ -201,7 +201,7 @@ export function finishSummary(name, result, adopted = false) {
   let text = lead;
   if (result.emailsOn === false) text += ` Emails aren't switched on yet, so ${people(moved)} weren't told.`;
   else if (result.emailed) text += ` ${people(result.emailed)} got the news and can pick a new buddy.`;
-  if (result.queued) text += ` ${people(result.queued)}${result.emailed ? " more" : ""} will get the news within a day.`;
+  if (result.queued) text += ` ${people(result.queued)}${result.emailed ? " more" : ""} will get the news ${result.waitDays > 1 ? `over the next ${result.waitDays} days` : "within a day"}.`;
   if (result.failed) text += ` ${result.failed} email${result.failed === 1 ? "" : "s"} didn't send.`;
   return text;
 }

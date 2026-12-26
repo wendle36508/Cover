@@ -118,7 +118,7 @@ export async function startPracticeServer(db) {
     state.longestUrl = Math.max(state.longestUrl, request.url.length);
     let result;
     try {
-      if (url.pathname.startsWith("/stripe/") && state.stripe) result = state.stripe.answer(request, url, text);
+      if (url.pathname.startsWith("/stripe/") && state.stripe) result = await state.stripe.answer(request, url, text);
       else if (url.pathname.startsWith("/resend/")) result = resend(request, url, text);
       else if (url.pathname.startsWith("/auth/v1/admin/users/")) {
         const { rows } = await inTurn(() => db.query("select id, email from auth.users where id = $1", [url.pathname.split("/").pop()]));

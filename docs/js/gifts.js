@@ -417,6 +417,32 @@ async function act(gift, action, extra, success) {
   drawGifts();
 }
 
+/** Back from Stripe's card form with a new card: use it for a gift that didn't go through, and say what happened. */
+async function finishCard(sponsorId) {
+  if (!data.gifts.some((g) => g.id === sponsorId && g.canChange)) return;
+  managing.add(sponsorId);
+  notes.set(sponsorId, { tone: "ok", text: "Checking your new card…" });
+  drawGifts();
+  const bringUp = () => document.getElementById(`manage-${sponsorId}`)?.scrollIntoView({ block: "start" });
+  bringUp();
+  try {
+    const { result } = await call("card_done", { sponsorId });
+    notes.set(sponsorId, CARD_NOTES[result] ?? CARD_NOTES.saved);
+    data = await call("overview");
+  } catch (failure) {
+    if (failure.status === 403) return showSignIn(failure.message);
+    if (notes.get(sponsorId)?.text === "Checking your new card…") notes.set(sponsorId, { tone: "bad", text: failure.message });
+  }
+  drawGifts();
+  bringUp();
+}
+
+const CARD_NOTES = {
+  paid: { tone: "ok", text: "Thank you! Your new card is saved and your gift went through." },
+  declined: { tone: "bad", text: "Your new card is saved, but your gift didn't go through on it. Try a different card, or check with your bank." },
+  saved: { tone: "ok", text: "Your new card is saved. We'll use it for your next gift." },
+};
+
 async function updateCard(gift) {
   notes.delete(gift.id);
   try {
@@ -667,7 +693,9 @@ async function start() {
   }
   const picked = pickToken(location.search, stored);
   const waitFromLink = new URLSearchParams(location.search).get("w"); // a computer waiting for this link's okay
+  const newCardFor = new URLSearchParams(location.search).get("card"); // back from Stripe with a new card for this gift
   token = picked.token;
+  if (newCardFor) history.replaceState(null, "", location.pathname); // so a refresh doesn't do it again
   if (picked.fromLink) {
     try {
       sessionStorage.setItem(TOKEN_KEY, token);
@@ -681,6 +709,7 @@ async function start() {
     data = await call("overview");
     drawGifts();
     if (waitFromLink && picked.fromLink && !demo) offerOtherComputer(waitFromLink);
+    if (newCardFor && !demo) await finishCard(newCardFor);
   } catch (failure) {
     if (failure.status === 403) return showSignIn(failure.message);
     const panel = el("section", "panel signin");

@@ -38,6 +38,35 @@ async function tellCover(failure: unknown) {
   }
 }
 
+const EARLIER_TRIES = 10; // about 10 seconds, while Stripe finishes a payment that's going through
+
+/**
+ * The donor left a card form and is asking for another. Close the first one for good, so it can never be paid
+ * later, or find out that it was already paid. "busy" = its payment still hasn't finished either way.
+ * Giving twice on purpose is untouched: after a thank-you, the page doesn't send an earlier form.
+ */
+async function settleEarlierForm(sessionId: string, nonprofit: { id: string; stripe_account_id: string }): Promise<"closed" | "paid" | "busy"> {
+  const { data: known, error } = await adminDatabase().from("sponsors").select("id")
+    .eq("stripe_checkout_session_id", sessionId).eq("nonprofit_id", nonprofit.id).maybeSingle();
+  if (error) throw error;
+  if (!known) return "closed"; // not a form Cover opened for this nonprofit
+  const { sessions } = stripeClient().checkout;
+  const onAccount = { stripeAccount: nonprofit.stripe_account_id };
+  for (let tries = 0; tries < EARLIER_TRIES; tries += 1) {
+    const session = await sessions.retrieve(sessionId, {}, onAccount);
+    if (session.status === "complete") return "paid";
+    if (session.status === "expired") return "closed";
+    try {
+      await sessions.expire(sessionId, {}, onAccount);
+      return "closed";
+    } catch (failure) {
+      console.warn("The earlier card form can't be closed yet", failure instanceof Error ? failure.message : failure);
+      await new Promise((done) => setTimeout(done, 1000));
+    }
+  }
+  return "busy";
+}
+
 Deno.serve(async (request) => {
   const allowedOrigins = parseList(Deno.env.get("ALLOWED_ORIGINS"));
   const cors = corsHeaders(request.headers.get("Origin") ?? "", allowedOrigins);
@@ -73,6 +102,11 @@ Deno.serve(async (request) => {
     if (!nonprofit) throw new BadRequest("That nonprofit page doesn't exist.");
     if (!item) throw new BadRequest("That one can't be sponsored right now.");
     checkReady(nonprofit, item);
+    if (signup.earlierSession) {
+      const earlier = await settleEarlierForm(signup.earlierSession, nonprofit);
+      if (earlier === "paid") return json({ alreadyPaid: true }, 200, cors);
+      if (earlier === "busy") throw new BadRequest("Your first payment is still going through. Check your email in a few minutes before you try again.");
+    }
     // Cover's 3% fee: only when this nonprofit's switch is on (off for everyone during the pilot).
     // The gift: the donor's amount (new checkout) or the nonprofit's price (old page), and how often.
     const giftCents = signup.amountCents ?? nonprofit.monthly_price_cents;
@@ -110,7 +144,7 @@ Deno.serve(async (request) => {
     const { error: linkError } = await db.from("sponsors").update({ stripe_checkout_session_id: session.id }).eq("id", sponsor.id);
     if (linkError) throw linkError;
 
-    return json({ clientSecret: session.client_secret, stripeAccount: nonprofit.stripe_account_id }, 200, cors);
+    return json({ clientSecret: session.client_secret, sessionId: session.id, stripeAccount: nonprofit.stripe_account_id }, 200, cors);
   } catch (error) {
     if (error instanceof BadRequest) return json({ error: error.message }, 400, cors);
     if (error instanceof TooMany) return json({ error: error.message }, 429, cors);

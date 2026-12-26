@@ -41,11 +41,6 @@ export function singular(navLabel) {
   return word.length > 3 && word.endsWith("s") ? word.slice(0, -1) : word;
 }
 
-function dollars(cents) {
-  const value = (Number(cents) || 0) / 100;
-  return `$${value.toLocaleString("en-US", { minimumFractionDigits: Number.isInteger(value) ? 0 : 2, maximumFractionDigits: 2 })}`;
-}
-
 const httpsOnly = (url) => (typeof url === "string" && /^https:\/\/[^\s"'<>]+$/.test(url) ? url : null);
 
 /**
@@ -55,12 +50,11 @@ const httpsOnly = (url) => (typeof url === "string" && /^https:\/\/[^\s"'<>]+$/.
 export function cardFor(org, dogSlug = null) {
   const items = Array.isArray(org?.items) ? org.items : [];
   const dog = dogSlug ? items.find((item) => itemSlug(item.name) === dogSlug) ?? null : null;
-  const price = Number(org.price_cents) > 0 ? ` for ${dollars(org.price_cents)} a month` : "";
   const one = singular(org.nav_label);
   if (dog) {
     return {
       title: `Sponsor ${dog.name} at ${org.name}`,
-      description: `${dog.badge ? `${dog.badge}. ` : ""}Sponsor ${dog.name}${price} and get photos and news. Every gift goes into one fund for everyone at ${org.name}.`,
+      description: `${dog.badge ? `${dog.badge}. ` : ""}Give any amount from $5, monthly, yearly or one time, and get photos and news. Every gift goes into one fund for everyone at ${org.name}.`,
       image: httpsOnly(dog.photo_url) ?? httpsOnly(org.cover_photo) ?? FALLBACK_IMAGE,
       shareUrl: shareUrl(org.slug, dog.name),
       destination: destinationUrl(org.slug, dog.name),
@@ -68,7 +62,7 @@ export function cardFor(org, dogSlug = null) {
   }
   return {
     title: one ? `Sponsor a ${one} at ${org.name}` : `Sponsor ${org.name}`,
-    description: `Monthly sponsorship${price}. Pick ${one ? `a ${one}` : "one"} to follow and get photos and news. Every gift goes into one fund for everyone at ${org.name}.`,
+    description: `Give any amount from $5, monthly, yearly or one time. Pick ${one ? `a ${one}` : "one"} to follow and get photos and news. Every gift goes into one fund for everyone at ${org.name}.`,
     image: httpsOnly(org.cover_photo) ?? httpsOnly(items.find((item) => httpsOnly(item.photo_url))?.photo_url) ?? FALLBACK_IMAGE,
     shareUrl: shareUrl(org.slug),
     destination: destinationUrl(org.slug),

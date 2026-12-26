@@ -169,6 +169,7 @@ test("the Mark adopted message says what happened", async () => {
   assert.equal(finishSummary("Bella", { moved: 3, emailed: 2, muted: 1, failed: 0, emailsOn: true }), "Bella marked finished. 2 sponsors got the news and can pick a new buddy.");
   assert.match(finishSummary("Bella", { moved: 1, emailed: 0, emailsOn: false }), /Emails aren't switched on yet/);
   assert.equal(finishSummary("Bella", { moved: 3, emailed: 0, queued: 3, emailsOn: true }), "Bella marked finished. 3 sponsors will get the news within a day.");
+  assert.match(finishSummary("Bella", { moved: 200, emailed: 0, queued: 200, waitDays: 3, emailsOn: true }), /200 sponsors will get the news over the next 3 days\./);
   assert.match(finishSummary("Bella", { moved: 2, emailed: 1, failed: 1, emailsOn: true }), /1 email didn't send/);
 });
 

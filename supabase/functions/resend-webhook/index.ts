@@ -7,7 +7,10 @@ import { adminDatabase, json, requireSetting } from "../_shared/clients.ts";
 import { isFromResend, readDeliveryEvent } from "../_shared/resend-events.js";
 
 Deno.serve(async (request) => {
-  if (request.method === "GET") return json({ ok: true, service: "resend-webhook" }, 200); // uptime monitor
+  if (request.method === "GET") { // uptime monitor: without the secret, every message from Resend is turned away
+    const ready = Boolean(Deno.env.get("RESEND_WEBHOOK_SECRET"));
+    return json({ ok: ready, service: "resend-webhook" }, ready ? 200 : 503);
+  }
   if (request.method !== "POST") return json({ error: "Use POST." }, 405);
   try {
     const body = await request.text();

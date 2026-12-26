@@ -17,10 +17,10 @@ test("the old sponsor page starts hidden, and always shows again within 3 second
 
 test("it checks where to go first, with one small request, before showing anything", () => {
   const js = read("js/give.js");
-  const check = js.indexOf("forward = await usesNewPage(requestedSlug)");
+  const check = js.indexOf("await usesNewPage(requestedSlug)");
   assert.ok(check > 0, "asks whether the nonprofit uses the new page");
   assert.ok(check < js.indexOf("reveal();"), "forwards before the page is shown");
-  assert.ok(js.indexOf("reveal();") < js.indexOf("live = await loadLiveOrg(requestedSlug)"), "nonprofits on the old page see it as before");
+  assert.ok(js.indexOf("live = await loadLiveOrg(requestedSlug)") < js.indexOf("reveal();"), "a mistyped link or an outage never flashes a made-up nonprofit");
   assert.match(read("js/live.js"), /export async function usesNewPage\(slug\) \{[\s\S]*select=new_page/);
 });
 

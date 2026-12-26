@@ -18,8 +18,23 @@ const item = { id: ITEM_ID, nonprofit_id: "np1", name: "Bella", status: "active"
 test("a good sign-up is cleaned up", () => {
   assert.deepEqual(readSignup(signup), {
     slug: "harbor-paws", itemId: ITEM_ID, firstName: "Sarah", email: "sarah@example.com", showName: true, lastInitial: null, businessName: null,
-    coverFee: false, interval: "month", amountCents: null, gift: null, returnTo: "give",
+    coverFee: false, interval: "month", amountCents: null, gift: null, returnTo: "give", earlierSession: null,
   });
+});
+
+test("the card form someone left is only passed on when it looks like Stripe's id", () => {
+  assert.equal(readSignup({ ...signup, earlierSession: "cs_live_a1B2c3D4" }).earlierSession, "cs_live_a1B2c3D4");
+  for (const bad of ["", "sub_123456", "cs_1/../expire", 5, null, "cs_" + "a".repeat(300)]) assert.equal(readSignup({ ...signup, earlierSession: bad }).earlierSession, null, String(bad));
+});
+
+test("a late message never undoes newer news: the gift's status today wins", async () => {
+  const { withCurrentStatus } = await import("../supabase/functions/_shared/sponsorship.js");
+  const failed = { by: "subscription", id: "sub_1", set: { status: "past_due", card_attempts: 2 } };
+  assert.deepEqual(withCurrentStatus(failed, "active").set, { status: "active" }, "an old card failure after it was fixed");
+  assert.equal(withCurrentStatus(failed, "past_due"), failed);
+  assert.equal(withCurrentStatus({ ...failed, set: { status: "active" } }, "past_due").set.status, "past_due", "an old payment after the card failed");
+  assert.equal(withCurrentStatus({ ...failed, set: { status: "active" } }, "canceled").set.status, "canceled");
+  for (const unclear of ["incomplete", undefined]) assert.equal(withCurrentStatus({ ...failed, set: { status: "active" } }, unclear).set.status, "active", "a paid gift never goes back to waiting");
 });
 
 test("the thank-you wall is opt-in: only an explicit yes counts, and a business name only counts for businesses", () => {

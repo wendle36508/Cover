@@ -1,6 +1,6 @@
 // photos.js - gets a photo from someone's phone ready to upload (used by the dashboard and the update page).
 
-import { fitWithin, PHOTO_MAX_BYTES } from "./dashboard-logic.js?v=20261224a";
+import { fitWithin, PHOTO_MAX_BYTES } from "./dashboard-logic.js?v=20261226a";
 
 /** Shrink a phone photo to at most 1600px on its longest side, turned upright, as a JPG. */
 export async function shrinkPhoto(file) {

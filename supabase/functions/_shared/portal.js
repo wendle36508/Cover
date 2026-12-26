@@ -70,7 +70,8 @@ export function nextChargeDate(subscription) {
 
 /** "Visa ending 4242 (exp 4/28)", or a short name for other ways to pay, from the subscription's payment method. */
 export function cardSummary(subscription) {
-  const method = subscription?.default_payment_method;
+  // A card added on Stripe's own page is saved on the customer, and the gift then uses that one.
+  const method = subscription?.default_payment_method ?? subscription?.customer?.invoice_settings?.default_payment_method;
   if (!method || typeof method === "string") return null;
   if (method.type === "card" && method.card) {
     const brand = String(method.card.brand ?? "card").replace(/^\w/, (c) => c.toUpperCase()).replace("Amex", "American Express");
@@ -100,13 +101,28 @@ export function paymentRows(invoices) {
     .slice(0, PAYMENTS_SHOWN);
 }
 
-/** Stripe's update for a new monthly amount: same product, new price, starting with the next charge. */
-export function amountChange(subscription, cents) {
+/**
+ * Stripe files away ("archives") the product it makes at checkout, and refuses new prices on it (found on
+ * Stripe's test system, Dec 26, 2026). So the first time an amount changes, the gift needs a normal product
+ * with the same words. Returns that product's details, or null when the gift's product can take a new price.
+ * The subscription must be loaded with its product (expand "items.data.price.product").
+ */
+export function replacementProduct(subscription) {
+  const product = giftItem(subscription)?.price?.product;
+  if (!product || typeof product !== "object" || product.active !== false) return null;
+  return { name: product.name || "Sponsorship", ...(product.description ? { description: product.description } : {}) };
+}
+
+/**
+ * Stripe's update for a new amount: new price, starting with the next charge. productId replaces an archived product.
+ * @param {any} subscription @param {number} cents @param {string | null} [productId]
+ */
+export function amountChange(subscription, cents, productId = null) {
   const item = giftItem(subscription);
-  const product = idOf(item?.price?.product);
+  const product = productId ?? idOf(item?.price?.product);
   if (!item?.id || !product) throw new BadInput("This gift can't be changed here. Email hello@covergiving.com and we'll help.");
   return {
-    // Same product and the same how-often (a yearly gift stays yearly); only the amount changes.
+    // The same how-often (a yearly gift stays yearly); only the amount changes.
     items: [{ id: item.id, price_data: { currency: "usd", product, unit_amount: cents, recurring: { interval: subscriptionInterval(subscription) } } }],
     proration_behavior: "none",
   };
@@ -126,14 +142,14 @@ export function portalConfiguration(siteUrl) {
 }
 
 /** A Stripe session that opens straight on "update your card" and comes back to the My gifts page. */
-export function cardSession(customerId, configurationId, returnUrl) {
+export function cardSession(customerId, configurationId, returnUrl, doneUrl = returnUrl) {
   return {
     customer: customerId,
     configuration: configurationId,
     return_url: returnUrl,
     flow_data: {
       type: "payment_method_update",
-      after_completion: { type: "redirect", redirect: { return_url: returnUrl } },
+      after_completion: { type: "redirect", redirect: { return_url: doneUrl } },
     },
   };
 }

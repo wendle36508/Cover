@@ -131,7 +131,7 @@ section { padding: 96px 0; }
   .wrap { padding: 0 24px; }
   h1 { font-size: 40px; } h2 { font-size: 32px; } .num { font-size: 48px; }
   section { padding: 64px 0; }
-  .nav .wrap { height: 64px; gap: 16px; }
+  .nav .wrap { height: 64px; gap: 16px; min-width: 0; }
   .nav .logo img { height: 24px; }
   .nav .links { display: none; }
   .nav .right { gap: 16px; }
@@ -149,6 +149,6 @@ section { padding: 96px 0; }
   .cols > *:first-child { border-top: 0; padding-top: 0; }
   .dark .cols > * { border-top-color: var(--line-deep); }
   .photo .fade { background: linear-gradient(180deg, rgba(47,58,36,0) 30%, rgba(47,58,36,.92) 70%); background: linear-gradient(180deg, color-mix(in srgb, var(--deep) 0%, transparent) 30%, color-mix(in srgb, var(--deep) 92%, transparent) 70%); }
-  .footer a { margin-left: 16px; }
+  .footer a { margin-left: 0; margin-right: 16px; display: inline-block; }
   .legal h1 { font-size: 36px; }
 }

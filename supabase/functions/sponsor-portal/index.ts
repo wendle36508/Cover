@@ -23,14 +23,14 @@
 // The token names an email address; every change checks the gift belongs to that address.
 // This function is separate from checkout on purpose: nothing here can stop new gifts.
 
-import { adminDatabase, json, requireSetting, stripeClient } from "../_shared/clients.ts";
+import { adminDatabase, cancelUnpaidBills, json, payWithNewCard, requireSetting, stripeClient } from "../_shared/clients.ts";
 import {
   certificateUrl, fromLine, makeToken, linkRoomLeft, manageLinkEmail, manageUrl, makeManageToken, normalizeEmail, readManageToken, REPLY_TO, utcDayStart,
 } from "../_shared/email.js";
 import { checkNotABot, fingerprint } from "../_shared/guards.ts";
 import { cleanWaitId, cleanWaitSecret, linkWithWait, newWaitCode, sameText, sha256Hex, waitState } from "../_shared/link-wait.js";
 import {
-  amountChange, BadInput, canChange, cardSession, chargeForGift, giftView, PAYMENTS_SHOWN, portalConfiguration, readAmountCents, visibleSponsorships,
+  amountChange, BadInput, canChange, cardSession, chargeForGift, giftView, PAYMENTS_SHOWN, portalConfiguration, readAmountCents, replacementProduct, visibleSponsorships,
 } from "../_shared/portal.js";
 import { alreadyEnded, BadRequest, clientIp, corsHeaders, monthlyEquivalent, parseList, rateLimitMessage } from "../_shared/sponsorship.js";
 
@@ -238,7 +238,7 @@ async function stripeDetails(sponsor: Sponsor, account: string | null) {
   try {
     const stripe = stripeClient();
     const [subscription, invoices] = await Promise.all([
-      stripe.subscriptions.retrieve(sponsor.stripe_subscription_id, { expand: ["default_payment_method"] }, { stripeAccount: account }),
+      stripe.subscriptions.retrieve(sponsor.stripe_subscription_id, { expand: ["default_payment_method", "customer.invoice_settings.default_payment_method"] }, { stripeAccount: account }),
       stripe.invoices.list({ subscription: sponsor.stripe_subscription_id, limit: PAYMENTS_SHOWN }, { stripeAccount: account }),
     ]);
     return { subscription, invoices: invoices.data };
@@ -309,10 +309,23 @@ async function card(body: Record<string, unknown>) {
   const { account, portalConfig } = await stripeAccountOf(sponsor.nonprofit_id);
   const configuration = await portalConfigFor(sponsor.nonprofit_id, account, portalConfig);
   const session = await stripeClient().billingPortal.sessions.create(
-    cardSession(sponsor.stripe_customer_id, configuration, giftsPage()),
+    cardSession(sponsor.stripe_customer_id, configuration, giftsPage(), `${giftsPage()}?card=${sponsor.id}`),
     { stripeAccount: account },
   );
   return { url: session.url };
+}
+
+/** Back from Stripe's card page: if the last gift hadn't gone through, pay it with the new card now. */
+async function cardDone(body: Record<string, unknown>) {
+  const sponsor = await ownGift(body.token, body.sponsorId);
+  if (sponsor.status !== "past_due" || !sponsor.stripe_subscription_id) return { result: "saved" };
+  const { account } = await stripeAccountOf(sponsor.nonprofit_id);
+  const result = await payWithNewCard(sponsor.stripe_subscription_id, account);
+  if (result === "paid" || result === "current") {
+    const { error } = await adminDatabase().from("sponsors").update({ status: "active" }).eq("id", sponsor.id).eq("status", "past_due");
+    if (error) throw error;
+  }
+  return { result: result === "nothing" ? "saved" : result === "current" ? "paid" : result };
 }
 
 async function amount(body: Record<string, unknown>) {
@@ -322,8 +335,11 @@ async function amount(body: Record<string, unknown>) {
   const cents = chargeForGift(giftCents, sponsor); // adds the fee cover if they chose it when they signed up
   const { account } = await stripeAccountOf(sponsor.nonprofit_id);
   const stripe = stripeClient();
-  const subscription = await stripe.subscriptions.retrieve(sponsor.stripe_subscription_id!, {}, { stripeAccount: account });
-  await stripe.subscriptions.update(sponsor.stripe_subscription_id!, amountChange(subscription, cents), { stripeAccount: account });
+  const subscription = await stripe.subscriptions.retrieve(sponsor.stripe_subscription_id!, { expand: ["items.data.price.product"] }, { stripeAccount: account });
+  const details = replacementProduct(subscription);
+  // The key means a second try (a slow connection, a double tap) gets the same product, not another one.
+  const product = details && await stripe.products.create(details, { stripeAccount: account, idempotencyKey: `cover-amount-product-${sponsor.id}` });
+  await stripe.subscriptions.update(sponsor.stripe_subscription_id!, amountChange(subscription, cents, product?.id), { stripeAccount: account });
   const { error } = await adminDatabase().from("sponsors")
     .update({ monthly_cents: monthlyEquivalent(cents, sponsor.interval), amount_cents: cents }).eq("id", sponsor.id);
   if (error) throw error;
@@ -364,6 +380,7 @@ async function cancel(body: Record<string, unknown>) {
   }
   const { error } = await adminDatabase().from("sponsors").update({ status: "canceled" }).eq("id", sponsor.id);
   if (error) throw error;
+  await cancelUnpaidBills(sponsor.stripe_subscription_id!, account);
   return { status: "canceled" };
 }
 
@@ -379,6 +396,7 @@ Deno.serve(async (request) => {
       case "request_link": return json(await requestLink(request, body), 200, cors);
       case "overview": return json(await overview(body), 200, cors);
       case "card": return json(await card(body), 200, cors);
+      case "card_done": return json(await cardDone(body), 200, cors);
       case "amount": return json(await amount(body), 200, cors);
       case "follow": return json(await follow(body), 200, cors);
       case "updates": return json(await toggle(body, "updates_off"), 200, cors);

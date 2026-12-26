@@ -6,12 +6,12 @@
 // signed in goes through the normal sign-in first and comes back to the same dog; what they typed is kept.
 // Everything typed is shown with textContent only. The email preview sits in a frame that can't run scripts.
 
-import { photoPath, photoProblem, updateAudience } from "./dashboard-logic.js?v=20261224a";
+import { photoPath, photoProblem, updateAudience } from "./dashboard-logic.js?v=20261226a";
 import { DEMO, demoDashboard } from "./dashboard-demo.js";
 import { isItemId, rememberWantedUpdate, updatePageUrl } from "./next-update.js";
 import {
   clearDraft, doneWords, FEELING_MAX, keyFor, loadDraft, monthName, NEEDS_MAX, people, questionsFor, saveDraft, stillToWrite, TEXT_MAX, whenLater,
-} from "./owner-update-logic.js?v=20261224a";
+} from "./owner-update-logic.js?v=20261226a";
 import { safeImageUrl } from "./brand.js";
 import { shrinkPhoto } from "./photos.js";
 import { callServer, pageUrl, supabase } from "./supabase.js";
@@ -194,6 +194,7 @@ $("write").addEventListener("submit", async (event) => {
   }
   $("see-email").disabled = true;
   $("see-email").textContent = "Writing the email…";
+  $("write").inert = true; // no edits while it's written, so what's sent is exactly what they saw
   try {
     const email = await callServer("sponsor-email", { action: "preview", itemId: state.item.id, ...typed });
     if (!email.html) return showNoSponsors();
@@ -207,6 +208,7 @@ $("write").addEventListener("submit", async (event) => {
   } finally {
     $("see-email").disabled = false;
     $("see-email").textContent = "See the email";
+    $("write").inert = false;
   }
 });
 

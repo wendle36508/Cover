@@ -96,3 +96,16 @@ test("the email log is readable by that nonprofit's staff only, and written by n
 test("owners still can't flip a sponsor's updates switch themselves", async () => {
   await assert.rejects(as(OWNER, "update public.sponsors set updates_off = true"), /permission denied/);
 });
+
+test("one-time givers hear about it too and keep who they picked, unless updates to them are switched off", async () => {
+  for (const [name, on] of [["Rex", true], ["Kit", false]]) {
+    await db.query("update public.cover_settings set updates_to_one_time = $1", [on]);
+    const dog = (await db.query("insert into public.follow_items (nonprofit_id, name) values ($1, $2) returning id", [rescue, name])).rows[0].id;
+    await db.query("insert into public.sponsors (nonprofit_id, item_id, first_name, email, monthly_cents, status) values ($1, $2, $3, 'once@example.com', 5000, 'gave_once')", [rescue, dog, `Once${name}`]);
+    const { rows } = await finish(OWNER, dog, null);
+    assert.equal(rows.length, on ? 1 : 0, name);
+    assert.equal((await db.query("select count(*)::int as n from public.notes_owed where item_id = $1", [dog])).rows[0].n, on ? 1 : 0);
+    assert.equal(await followOf(`Once${name}`), dog, "their certificate still names the dog");
+  }
+  await db.query("update public.cover_settings set updates_to_one_time = true");
+});

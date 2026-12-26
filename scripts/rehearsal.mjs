@@ -11,6 +11,7 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { extname, join } from "node:path";
 
+import { makeManageToken } from "../supabase/functions/_shared/email.js";
 import { freshDatabase } from "../tests/support/database.js";
 import { startPracticeServer } from "../tests/support/practice-server.js";
 import { pretendStripe } from "../tests/support/practice-stripe.js";
@@ -29,6 +30,7 @@ const ADMIN = "11111111-1111-4111-8111-111111111111";
 const OWNER = "22222222-2222-4222-8222-222222222222";
 const CRON = "practice-cron-secret-that-is-long-enough-123";
 const STRIPE_SECRET = "whsec_practice";
+const LINK_SECRET = "practice-link-secret-that-is-long-enough";
 const PHONE = { width: 390, height: 844 };
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".png": "image/png", ".svg": "image/svg+xml", ".jpg": "image/jpeg", ".woff2": "font/woff2" };
 
@@ -62,7 +64,7 @@ async function startFunction(name, port) {
     cwd: ROOT, shell: process.platform === "win32",
     env: {
       ...process.env, PRACTICE_PORT: String(port), SUPABASE_URL: practice.url, SUPABASE_ANON_KEY: "anon-key", SUPABASE_SERVICE_ROLE_KEY: "service-key",
-      SITE_URL: "https://covergiving.com", EMAIL_LINK_SECRET: "practice-link-secret-that-is-long-enough", CRON_SECRET: CRON, RESEND_API_KEY: "re_practice",
+      SITE_URL: "https://covergiving.com", EMAIL_LINK_SECRET: LINK_SECRET, CRON_SECRET: CRON, RESEND_API_KEY: "re_practice",
       STRIPE_SECRET_KEY: "sk_test_practice", STRIPE_WEBHOOK_SECRET: STRIPE_SECRET, ALLOWED_ORIGINS: "http://127.0.0.1", NO_COLOR: "1",
     },
   });
@@ -390,6 +392,36 @@ try {
     assert.equal(answers.filter((s) => s === 200).length, 15, `only ${answers.filter((s) => s === 200).length} of 15 got in`);
   });
 
+  await step("Giving", "leaving the card form after paying and asking again: a thank-you, not a second charge", async () => {
+    await startGiving({ dogName: "Rosie", amount: "20", first: "Tess", email: "tess@example.com" });
+    await toCardForm();
+    const first = [...stripe.sessions.keys()].at(-1);
+    await deliver(stripe.pay(first)); // it went through, but the page never heard
+    await js("history.back()"); // the phone's Back button closes the pop-up
+    await until("the page behind", `!document.getElementById("checkout").open`);
+    await press("Sponsor Rosie");
+    await until("the checkout", shown("co-form"));
+    for (const [box, words] of [["#co-amount", "20"], ["#co-first", "Tess"], ["#co-email", "tess@example.com"]]) await fill(box, words);
+    await js(`document.getElementById("co-submit").click()`);
+    await see("you weren't charged again");
+    assert.equal((await one("select count(*)::int as n from public.sponsors where email = 'tess@example.com'")).n, 1);
+    await job();
+    assert.equal(to("tess@example.com").length, 1);
+  });
+  await step("Giving", "leaving it before paying closes the old form, and giving twice on purpose still works", async () => {
+    await startGiving({ dogName: "Rosie", amount: "10", first: "Tom", email: "tom@example.com" });
+    await toCardForm();
+    const left = [...stripe.sessions.keys()].at(-1);
+    await press("Go back");
+    await fill("#co-amount", "15");
+    await toCardForm();
+    assert.deepEqual([stripe.sessions.get(left).status, stripe.sessions.size > 1], ["expired", true]);
+    await js(`document.getElementById("card-ok").click()`);
+    await see("Thank you, Tom!");
+    await give({ dogName: "Rosie", amount: "15", first: "Tom", email: "tom@example.com" });
+    assert.equal((await one("select count(*)::int as n from public.sponsors where email = 'tom@example.com' and status = 'active'")).n, 2);
+  });
+
   // ---------- My sponsorships ----------
   await step("Managing", "the emailed link opens My sponsorships with the right gift, card and next charge", async () => {
     await db.exec("delete from private.manage_link_requests"); // she asks for several links in this rehearsal
@@ -464,6 +496,35 @@ try {
     assert.equal(await js(`document.body.innerText.includes("didn't go through.")`), false);
     assert.equal((await gift("mia@example.com")).status, "active");
   });
+  await step("Managing", "a new card on a failing gift: a bad one says so, a good one pays right away, once", async () => {
+    const session = await give({ dogName: "Rosie", amount: "18", first: "Kay", email: "kay@example.com" });
+    const { id } = await gift("kay@example.com");
+    await deliver(stripe.failCard(session));
+    const bill = stripe.invoices.at(-1);
+    await openMySponsorships("kay@example.com");
+    const back = async (last4, works) => { stripe.newCard(session, last4, works); await go(`gifts.html?card=${id}`); };
+    await back("0341", false);
+    await see("your gift didn't go through on it");
+    await shot("11-new-card-declined");
+    assert.deepEqual([bill.status, (await gift("kay@example.com")).status], ["open", "past_due"]);
+    await back("4444", true);
+    await see("your gift went through.");
+    await see("Mastercard ending 4444");
+    await shot("12-new-card-paid");
+    assert.equal(await js("location.search"), "");
+    assert.deepEqual([bill.status, (await gift("kay@example.com")).status, stripe.requests.filter((r) => r.path.endsWith(`${bill.id}/pay`)).length], ["paid", "active", 2]);
+    await go(`gifts.html?card=${id}`);
+    await see("We'll use it for your next gift.");
+  });
+  await step("Managing", "old Stripe messages arriving late change nothing", async () => {
+    const session = await give({ dogName: "Rosie", amount: "18", first: "Lee", email: "lee@example.com" });
+    const old = stripe.failCard(session);
+    await deliver(stripe.renew(session));
+    await deliver(old);
+    assert.equal((await gift("lee@example.com")).status, "active");
+    await deliver(stripe.accountNews({ ...stripe.health, charges_enabled: false, capabilities: { card_payments: "inactive" } }));
+    assert.equal((await one("select is_live from public.nonprofits where id = $1", [np])).is_live, true);
+  });
   await step("Managing", "someone who gave once asks for their link and gets one", async () => {
     await openMySponsorships("omar@example.com");
     for (const text of ["You gave $50 to Harbor Paws.", "one time", "Certificate", "Receipts and history"]) await see(text);
@@ -509,11 +570,31 @@ try {
     assert.equal((await gift("mia@example.com")).updates_off, false);
   });
   await step("Owner", "the update shows up in My sponsorships", async () => { await openMySponsorships("mia@example.com"); await see("Burt learned to sit."); });
-  await step("Owner", "Burt is adopted: the news goes out, and Pick a new buddy works", async () => {
+  await step("Owner", "someone who signed up a minute ago gets the welcome before their first update", async () => {
+    await give({ dogName: "Rosie", amount: "12", first: "Wes", email: "wes@example.com" });
+    assert.equal((await asOwner({ action: "post", itemId: rosie, text: "Rosie dug a hole." })).status, 200);
+    assert.deepEqual(to("wes@example.com").map((e) => /Welcome to Rosie/.test(e.subject)), [true, false]);
+  });
+  await step("Owner", "Burt is adopted: tomorrow's update goes first, the news goes out, and Pick a new buddy works", async () => {
+    await give({ amount: "30", first: "Gail", email: "gail@example.com", present: { name: "Nana", email: "nana@example.com", message: "", sendOn: new Date(Date.now() + 5 * 86400000).toISOString().slice(0, 10) } });
+    const tomorrow = await asOwner({ action: "post", itemId: burt, text: "Burt met a family." });
+    assert.deepEqual([tomorrow.status, tomorrow.body.sent], [200, false], "one update per dog per day");
+    const before = to("mia@example.com").length;
     const answer = await asOwner({ action: "finish", itemId: burt, note: "Burt went home today." });
     assert.equal(answer.status, 200, JSON.stringify(answer.body));
     await job();
     assert.match(newest("mia@example.com").text, /went home today/);
+    assert.match(to("mia@example.com")[before].text, /Burt met a family/);
+    assert.equal(to("mia@example.com").length, before + 2);
+    const omar = newest("omar@example.com");
+    assert.match(omar.text, /You gave to Harbor Paws and picked Burt to follow/);
+    assert.doesNotMatch(omar.html, /a=pick/);
+    assert.equal(to("nana@example.com").length, 0, "the gift is still a surprise");
+    await db.query("update public.sponsors set gift_send_on = current_date where email = 'gail@example.com'");
+    await job();
+    assert.equal(newest("nana@example.com").subject, "Gail sponsored Harbor Paws for you");
+    await openLink(linkIn("nana@example.com", "pick"));
+    await see("Rosie");
     shownEmail = newest("mia@example.com").html;
     await openLink(linkIn("mia@example.com", "pick"));
     await see("Gus");
@@ -565,9 +646,26 @@ try {
     assert.deepEqual([(await gift("cleo@example.com")).status, to("cleo@example.com").filter((e) => /\/gifts|restart|again/i.test(e.text)).length > 0], ["canceled", true]);
   });
 
+  await step("Leaving", "canceling while the card is failing cancels the unpaid bill; if Stripe can't, Tanner gets an alert", async () => {
+    for (const [first, stuck] of [["Fern", false], ["Hugo", true]]) {
+      const email = `${first.toLowerCase()}@example.com`;
+      const session = await give({ dogName: "Rosie", amount: "10", first, email });
+      await deliver(stripe.failCard(session));
+      const bill = stripe.invoices.at(-1);
+      stripe.setBillsStuck(stuck);
+      const answer = await call("sponsor-portal", { action: "cancel", token: await makeManageToken(LINK_SECRET, email), sponsorId: (await gift(email)).id });
+      stripe.setBillsStuck(false);
+      const alerts = (await one("select count(*)::int as n from public.cover_alerts where key like 'unpaid_bill:%'")).n;
+      assert.deepEqual([answer.status, (await gift(email)).status, bill.status, alerts], [200, "canceled", stuck ? "open" : "void", stuck ? 1 : 0], first);
+    }
+  });
+
   // ---------- every email that went out ----------
   await step("Emails", "nothing broken or missing in any of them, and none too long for Gmail", async () => {
     const faults = new Set();
+    const setNotes = state.emails.filter((e) => /^Your gift for .* is set$/.test(e.subject));
+    assert.ok(setNotes.length >= 2);
+    for (const e of setNotes) if (e.headers?.["List-Unsubscribe"]) faults.add(`${e.subject}: the buyer's Unsubscribe would silence the person the gift is for`);
     for (const e of state.emails) {
       const label = `${e.subject} (to ${e.to[0]})`;
       if (/undefined|\bnull\b|NaN|\[object/.test(e.html + e.text + e.subject)) faults.add(`${label}: a blank that wasn't filled in`);

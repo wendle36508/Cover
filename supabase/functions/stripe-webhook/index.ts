@@ -11,7 +11,7 @@ import Stripe from "npm:stripe@23";
 import { adminDatabase, json, requireSetting, stripeClient } from "../_shared/clients.ts";
 import { accountHealth } from "../_shared/connect.js";
 import { fromLine, SITE_URL, stripeAlertEmail } from "../_shared/email.js";
-import { changesForEvent } from "../_shared/sponsorship.js";
+import { changesForEvent, withCurrentStatus } from "../_shared/sponsorship.js";
 
 const cryptoProvider = Stripe.createSubtleCryptoProvider();
 type Db = ReturnType<typeof adminDatabase>;
@@ -30,7 +30,8 @@ async function alertRecipients(db: Db, nonprofitId: string): Promise<string[]> {
 
 /** A nonprofit's Stripe account changed: match its page to it, and email once about anything Stripe needs. */
 async function accountUpdated(db: Db, event: Stripe.Event) {
-  const account = event.data.object as Stripe.Account;
+  // Ask Stripe how the account is now: an old message arriving late must not switch a working page off.
+  const account = await stripeClient().accounts.retrieve(event.account ?? (event.data.object as Stripe.Account).id);
   const { data: nonprofit, error } = await db.from("nonprofits").select("id, name, is_live")
     .eq("stripe_account_id", event.account ?? account.id).maybeSingle();
   if (error) throw error;
@@ -84,6 +85,14 @@ async function checkPaidSessionIsKnown(db: Db, event: Stripe.Event) {
     alert_message: `A $${amount} payment went through on Stripe account ${event.account ?? "unknown"}, but Cover has no sponsorship for it, so no welcome email goes out. Look up ${session.id} in Stripe.`,
   });
   if (alertError) throw alertError;
+}
+
+/** Messages about a running gift's status: use what Stripe says now, not what an old message said. */
+const STATUS_EVENTS = ["invoice.paid", "invoice.payment_failed", "customer.subscription.updated"];
+async function asOfNow(event: Stripe.Event, change: Change): Promise<Change> {
+  if (!STATUS_EVENTS.includes(event.type) || change.by !== "subscription" || !event.account) return change;
+  const subscription = await stripeClient().subscriptions.retrieve(change.id, {}, { stripeAccount: event.account });
+  return withCurrentStatus(change, subscription.status) as Change;
 }
 
 /** Apply one sponsor change, with its guards (only if pending / in a status / in one of some statuses / not canceled). */
@@ -144,7 +153,7 @@ Deno.serve(async (request) => {
 
   try {
     if (event.type === "account.updated") await accountUpdated(db, event);
-    for (const change of changes) await applyChange(db, change);
+    for (const change of changes) await applyChange(db, await asOfNow(event, change));
     await checkPaidSessionIsKnown(db, event);
   } catch (failure) {
     console.error("Couldn't handle webhook event", event.id, event.type, failure);

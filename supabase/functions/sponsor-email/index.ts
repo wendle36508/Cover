@@ -137,9 +137,21 @@ async function manageLinkFor(secret: string, email: string): Promise<string | nu
 
 // ---------- "Mark adopted / Mark finished" (the nonprofit's team) ----------
 
+/**
+ * An update about this one that's waiting for tomorrow would reach nobody once they're adopted, because no
+ * one follows them anymore. So it's written now, ahead of the "went home" note. The signed-in person only
+ * sees their own nonprofit's updates, so nobody else can set one off.
+ */
+async function sendScheduledUpdates(request: Request, itemId: string) {
+  const { data, error } = await asSignedInUser(request).from("item_updates").select("id").eq("item_id", itemId).eq("status", "queued").order("created_at");
+  if (error) throw error;
+  for (const update of data ?? []) await queueUpdate(update.id);
+}
+
 async function finish(request: Request, body: Record<string, unknown>) {
   const itemId = readId(body.itemId, "item");
   const note = typeof body.note === "string" ? body.note.trim().slice(0, 300) : "";
+  if (emailsAreOn()) await sendScheduledUpdates(request, itemId);
   const { data: moved, error: moveError } = await asSignedInUser(request).rpc("finish_item", {
     target_item: itemId, next_item: null, finish_note: note || null,
   });
@@ -159,13 +171,13 @@ async function finish(request: Request, body: Record<string, unknown>) {
   if (!written.queued) return { moved: everyone, emailed: 0, muted: written.muted, failed: 0, emailsOn };
   await deliverNow("adoption notes");
   const waiting = await stillWaiting(adminDatabase().from("queued_emails").select("id", { count: "exact", head: true }).eq("item_id", itemId).eq("kind", "adopted"));
-  // Notes that didn't go out yet go within a day, so they don't count as failed here.
-  return { moved: everyone, emailed: Math.max(0, written.queued - waiting), queued: waiting, muted: written.muted, failed: 0, emailsOn };
+  // Notes that didn't go out yet are in the line, so they don't count as failed here.
+  return { moved: everyone, emailed: Math.max(0, written.queued - waiting), queued: waiting, waitDays: await waitDays(waiting), muted: written.muted, failed: 0, emailsOn };
 }
 
 type NoteSponsor = {
   id: string; first_name: string; email: string; updates_off: boolean; show_name: boolean;
-  gift_name: string | null; gift_email: string | null; gift_sent_at: string | null;
+  gift_name: string | null; gift_email: string | null; gift_sent_at: string | null; status: string;
 };
 const IDS_PER_REQUEST = 100; // more than this and the web address of the request gets too long
 
@@ -186,7 +198,7 @@ async function queueAdoptionNotes(itemId: string): Promise<{ queued: number; mut
   const canPick = (active?.length ?? 0) > 0;
   const sponsors: NoteSponsor[] = [];
   for (let start = 0; start < owed.length; start += IDS_PER_REQUEST) {
-    const { data, error } = await db.from("sponsors").select("id, first_name, email, updates_off, show_name, gift_name, gift_email, gift_sent_at")
+    const { data, error } = await db.from("sponsors").select("id, first_name, email, updates_off, show_name, gift_name, gift_email, gift_sent_at, status")
       .in("id", owed.slice(start, start + IDS_PER_REQUEST).map((o) => o.sponsor_id));
     if (error) throw error;
     sponsors.push(...(data ?? []) as NoteSponsor[]);
@@ -198,11 +210,13 @@ async function queueAdoptionNotes(itemId: string): Promise<{ queued: number; mut
     const to = recipientFor(s)!;
     const stopToken = await makeToken(secret, s.id, "stop");
     const stopUrl = linkUrl("stop", stopToken);
+    const once = s.status === "gave_once";
     return newEmail({ nonprofit_id: nonprofit!.id, sponsor_id: s.id, item_id: itemId, kind: "adopted", to_email: to.to, from_line: fromLine(nonprofit!.name), stop_url: stopUrl }, adoptionEmail({
       nonprofitName: nonprofit!.name, kind: nonprofit!.kind, firstName: to.firstName, finishedName: item!.name,
-      ownerNote: item!.finished_note ?? "", pickUrl: canPick ? linkUrl("pick", await makeToken(secret, s.id, "pick")) : null, stopUrl,
+      ownerNote: item!.finished_note ?? "", once,
+      pickUrl: canPick && !once ? linkUrl("pick", await makeToken(secret, s.id, "pick")) : null, stopUrl,
       wallUrl: !to.giftFrom && s.show_name ? linkUrl("wall", stopToken) : null,
-      manageUrl: to.giftFrom ? null : await manageLinkFor(secret, s.email), giftFrom: to.giftFrom,
+      manageUrl: to.giftFrom || once ? null : await manageLinkFor(secret, s.email), giftFrom: to.giftFrom,
     }));
   });
   const reading = new Set(readers.map((s) => s.id));
@@ -225,6 +239,18 @@ async function stillWaiting(query: PromiseLike<{ count: number | null; error: un
   const { count, error } = await query;
   if (error) throw error;
   return count ?? 0;
+}
+
+/** About how many days until everything in the line has gone out: Resend's free plan has a daily limit, and 30 of it is kept for sign-in links. */
+async function waitDays(waiting: number): Promise<number> {
+  if (!waiting) return 0;
+  const db = adminDatabase();
+  const [line, { data: settings, error }] = await Promise.all([
+    stillWaiting(db.from("queued_emails").select("id", { count: "exact", head: true })),
+    db.from("cover_settings").select("resend_daily_limit").single(),
+  ]);
+  if (error) throw error;
+  return settings.resend_daily_limit ? Math.ceil(line / Math.max(1, settings.resend_daily_limit - 30)) : 1;
 }
 
 function newEmail(row: Omit<NewEmail, "subject" | "html" | "text_body">, email: Written): NewEmail {
@@ -262,6 +288,7 @@ async function post(request: Request, body: Record<string, unknown>) {
   const emailsOn = emailsAreOn();
   if (!emailsOn) return { sent: true, scheduledFor: null, emailed: 0, waiting: 0, sponsors: 0, emailsOn };
   let sponsors: number | null;
+  await queueNewcomers(); // someone who just signed up gets their welcome before their first update
   try {
     sponsors = await queueUpdate(saved.update_id); // null: this one was already handed over ("Send" tapped twice)
   } catch (failure) {
@@ -271,13 +298,13 @@ async function post(request: Request, body: Record<string, unknown>) {
   }
   await deliverNow("an update");
   const { waiting, emailed } = await updateCounts(saved.update_id);
-  return { sent: true, scheduledFor: null, emailed, waiting, sponsors: sponsors ?? emailed + waiting, emailsOn };
+  return { sent: true, scheduledFor: null, emailed, waiting, waitDays: await waitDays(waiting), sponsors: sponsors ?? emailed + waiting, emailsOn };
 }
 
 type UpdateReader = {
   id: string; first_name: string; email: string; show_name: boolean; gift_name: string | null; gift_email: string | null; gift_sent_at: string | null;
   created_at: string; item_since: string; interval: string | null; amount_cents: number | null; monthly_cents: number | null;
-  covers_fee: boolean | null; fee_percent: number | null; had_update: boolean;
+  covers_fee: boolean | null; fee_percent: number | null; had_update: boolean; status: string;
 };
 type UpdateAnswers = { nonprofit_id: string; item_id: string; body: string; photo_url: string | null; feeling: string | null; needs: string | null };
 
@@ -311,7 +338,7 @@ async function updateWriter(update: UpdateAnswers) {
       // The saved focus point belongs to the profile photo; a new photo is centered the usual way.
       photoFocus: update.photo_url === item!.photo_url ? focusOf(item) : undefined,
       ...links, giftFrom: to.giftFrom, startedAt: followingSince(s), givenAt: s.created_at, firstUpdate: !s.had_update,
-      amountCents: chosenGiftCents(s), interval: s.interval, helps: basics.helps, one: basics.one,
+      amountCents: chosenGiftCents(s), interval: s.interval, helps: basics.helps, one: basics.one, pastDue: s.status === "past_due",
     });
   };
   return { write, nonprofitName: nonprofit!.name as string };
@@ -383,11 +410,19 @@ async function part<T>(name: string, work: () => Promise<T>): Promise<T | null> 
   }
 }
 
+/** Welcome emails and gift emails that are due. Always before updates, so nobody's first email is an update. */
+async function queueNewcomers() {
+  const welcomes = await part("welcome emails", () => queueAfterSignup("welcome"));
+  const gifts = await part("gift emails", () => queueAfterSignup("gift"));
+  return { welcomes, gifts };
+}
+
 /** The database's 15-minute job: put everything that's due in the waiting line, then send what fits today. */
 async function sendDue(request: Request) {
   requireCron(request);
   if (!emailsAreOn()) return { emailsOn: false }; // leave everything due rather than marking it handled
   const db = adminDatabase();
+  const { welcomes, gifts } = await queueNewcomers();
   const updates = await part("owner updates", async () => {
     const { data: due, error } = await db.from("item_updates")
       .select("id").eq("status", "queued").lte("send_after", new Date().toISOString()).order("send_after").limit(50);
@@ -404,8 +439,6 @@ async function sendDue(request: Request) {
     for (const itemId of new Set((owed ?? []).map((o) => o.item_id as string))) await part(`adoption notes ${itemId}`, () => queueAdoptionNotes(itemId));
   });
   const cardNotices = await part("card emails", queueCardNotices);
-  const welcomes = await part("welcome emails", () => queueAfterSignup("welcome"));
-  const gifts = await part("gift emails", () => queueAfterSignup("gift"));
   await part("alerts", queueAlertEmail);
   const delivered = await part("sending", deliver);
   if (delivered) { // the health check goes red when these stop
@@ -536,6 +569,7 @@ async function queueAfterSignup(kind: "welcome" | "gift"): Promise<number> {
   const npById = new Map((nonprofits ?? []).map((n) => [n.id, n]));
   const itemById = new Map((items ?? []).map((i) => [i.id, i]));
   const secret = requireSetting("EMAIL_LINK_SECRET");
+  const canPick = kind === "gift" ? await withSomeoneToPick(rows.filter((r) => !r.item_id).map((r) => r.nonprofit_id)) : new Set<string>();
 
   const emails = await writeEach(rows, kind, async (r) => {
     const np = npById.get(r.nonprofit_id)!;
@@ -555,13 +589,24 @@ async function queueAfterSignup(kind: "welcome" | "gift"): Promise<number> {
         manageUrl: r.interval === "once" ? null : await manageLinkFor(secret, r.email), isItem: Boolean(item), isGroup: item?.is_group === true, about: aboutOf(item),
         photoUrl: item?.photo_url ?? null, photoFocus: focusOf(item), amountCents: chosenGiftCents(r), holderName, page: np.page })
       : giftEmail({ nonprofitName: np.name, kind: np.kind, recipientName: r.gift_name ?? "", giverName: r.first_name, itemName, interval: r.interval,
-        message: r.gift_message, certificateUrl: cert, stopUrl, photoUrl: item?.photo_url ?? null, photoFocus: focusOf(item) });
+        message: r.gift_message, certificateUrl: cert, stopUrl, photoUrl: item?.photo_url ?? null, photoFocus: focusOf(item),
+        pickUrl: !item && canPick.has(np.id) ? linkUrl("pick", await makeToken(secret, r.id, "pick")) : null });
     return newEmail({
       nonprofit_id: r.nonprofit_id, sponsor_id: r.id, item_id: r.item_id, kind: kind === "welcome" && r.gift_name ? "gift_set" : kind,
-      to_email: kind === "welcome" ? r.email : r.gift_email!, from_line: fromLine(np.name), stop_url: stopUrl,
+      to_email: kind === "welcome" ? r.email : r.gift_email!, from_line: fromLine(np.name),
+      // The stop link is the recipient's. In the buyer's email it would switch off the recipient's updates.
+      stop_url: kind === "welcome" && r.gift_name ? "" : stopUrl,
     }, email);
   });
   return queueForSponsors(kind, emails);
+}
+
+/** Which of these nonprofits have someone on their page to follow. */
+async function withSomeoneToPick(nonprofitIds: string[]): Promise<Set<string>> {
+  if (!nonprofitIds.length) return new Set();
+  const { data, error } = await adminDatabase().from("follow_items").select("nonprofit_id").in("nonprofit_id", [...new Set(nonprofitIds)]).eq("status", "active");
+  if (error) throw error;
+  return new Set((data ?? []).map((i) => i.nonprofit_id as string));
 }
 
 // ---------- Owner reminders before each scheduled update ----------

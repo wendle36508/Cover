@@ -59,6 +59,8 @@ export function readSignup(body) {
     coverFee: body.coverFee === true,
     ...readGiving(body),
     returnTo: body.returnTo === "sponsor" ? "sponsor" : "give",
+    // The card form this same visitor just left (they pressed Back): settled first, so nobody pays twice.
+    earlierSession: typeof body.earlierSession === "string" && /^cs_\w{5,200}$/.test(body.earlierSession) ? body.earlierSession : null,
   };
 }
 
@@ -230,6 +232,19 @@ export function changesForEvent(event) {
       break;
   }
   return { changes, needsReview: REVIEW_EVENTS.has(event?.type) };
+}
+
+/**
+ * Stripe doesn't promise to deliver messages in order, so a late "card failed" could undo a newer payment (and
+ * the other way round). The subscription as it is right now decides the status; the message only says to look.
+ * "pending" means Stripe is still setting it up (the first payment is seconds old), so then the message counts.
+ */
+export function withCurrentStatus(change, stripeStatus) {
+  const status = statusForSubscription(stripeStatus);
+  if (status === change.set.status || status === "pending") return change;
+  const set = { ...change.set, status };
+  if (status !== "past_due") delete set.card_attempts;
+  return { ...change, set };
 }
 
 /** CORS headers: only Cover's own site addresses may call the server from a browser. */

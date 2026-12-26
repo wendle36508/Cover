@@ -166,7 +166,7 @@ a { color: inherit; }
 .np .go img { height: 12px; width: auto; }
 
 /* ---------- questions ---------- */
-.faq { padding: 120px 0; background: var(--bg); }
+.faq { padding: 120px 0; background: var(--bg); overflow: hidden; } /* the turned + sticks out a hair on phones */
 .faq .wrap { display: grid; grid-template-columns: 1fr 1.4fr; gap: 64px; }
 .faq details { border-top: 1px solid var(--rule); padding: 22px 0; }
 .faq details:last-child { border-bottom: 1px solid var(--rule); }
@@ -184,7 +184,7 @@ a { color: inherit; }
 .giant { padding: 64px 48px 0; display: flex; justify-content: center; }
 .giant img { width: min(1100px, 100%); transform: translateY(var(--rise, 30%)); opacity: var(--glow, .3); will-change: transform; }
 .foot { display: flex; justify-content: space-between; gap: 24px; padding: 28px 0 36px; font-size: 14px; color: var(--fg-soft); border-top: 1px solid var(--rule); position: relative; background: var(--bg); }
-.foot nav { display: flex; gap: 24px; }
+.foot nav { display: flex; flex-wrap: wrap; gap: 8px 24px; }
 .foot a { text-decoration: none; }
 
 
@@ -286,9 +286,10 @@ body.home-night h1, body.home-night h2, body.home-night h3 { color: var(--fg); }
 .np-empty > img { height: 96px; width: auto; flex: none; }
 .np-empty p { color: var(--fg-soft); margin-bottom: 16px; max-width: 36em; }
 @media (max-width: 860px) {
-  .np-featured { grid-template-columns: 1fr; }
+  .np-featured { grid-template-columns: minmax(0, 1fr); }
+  .np-dog > span, .np-dog > div { min-width: 0; overflow-wrap: anywhere; }
   .np-featured .photo { min-height: 340px; }
-  .np-side { padding: 24px; }
+  .np-side { padding: 24px; min-width: 0; }
   .np-grid { grid-template-columns: 1fr; }
   .np-empty { flex-direction: column; align-items: flex-start; }
 }

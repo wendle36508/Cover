@@ -10,7 +10,7 @@ import {
   finishSummary, greeting, monthStats, nameFromFile, newestSponsors, objectPosition, photoPath, photoProblem, slugify,
   sponsorName, statusLabel, validateItem, validatePage, validateSignup, wallName, wallStatus, welcomeCandidates,
   welcomeCaption, welcomeFileName, welcomeHeadline, whenText, listedSponsors
-} from "./dashboard-logic.js?v=20261224a";
+} from "./dashboard-logic.js?v=20261226a";
 import { finishSignInFromLink } from "./auth-link.js";
 import { recordTermsAgreement } from "./terms.js";
 import { takeWantedUpdate, updatePageUrl } from "./next-update.js";

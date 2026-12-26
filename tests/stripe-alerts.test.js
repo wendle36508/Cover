@@ -67,3 +67,10 @@ test("the gift buyer's note: who, when, the message, a preview, and how to chang
   assert.match(now.text, /We'll email Linda today with Burt's photo certificate\. From then on/);
   assert.doesNotMatch(now.text, /reply to this email/, "nothing to change when it goes out today");
 });
+
+test("the buyer's note doesn't promise news when the dog was already adopted", () => {
+  const email = giftSetEmail({ nonprofitName: "Lucky Pup Rescue", giverName: "Sarah", recipientName: "Linda", itemName: "Lucky Pup Rescue", today: "2026-11-25", sendOn: "2026-11-25",
+    message: null, certificateUrl: "https://covergiving.com/c", manageUrl: null });
+  assert.match(email.text, /We'll email Linda today with their certificate\./);
+  assert.doesNotMatch(email.text, /From then on|Lucky Pup Rescue's photo/);
+});

@@ -140,6 +140,13 @@ export async function usesNewPage(slug) {
   return row?.new_page === true;
 }
 
+/** A nice extra (counts, the thank-you wall): if it doesn't load, the page still opens without it. */
+const extra = (promise, without) => promise.catch((error) => {
+  console.warn(error);
+  return without;
+});
+
+/** Throws when Cover can't be reached (so "try again" is right); null means there's no such page. */
 export async function loadLiveOrg(slug) {
   if (!SLUG_PATTERN.test(slug ?? "")) return null;
   const [nonprofit] = await get(
@@ -148,10 +155,10 @@ export async function loadLiveOrg(slug) {
   if (!nonprofit) return null;
   const [items, counts, covered, recent, wall] = await Promise.all([
     get(`follow_items?nonprofit_id=eq.${nonprofit.id}&status=eq.active&select=id,name,photo_url,photo_focus_x,photo_focus_y,badge,note,story,more_photos,facts,is_group,why,loves,dislikes,created_at&order=sort_order,created_at`),
-    rpc("page_item_counts", { target: nonprofit.id }),
-    rpc("page_monthly_covered", { target: nonprofit.id }),
-    rpc("page_recent_sponsors", { target: nonprofit.id, how_many: 1 }),
-    rpc("page_thank_you_wall", { target: nonprofit.id, how_many: 200 }),
+    extra(rpc("page_item_counts", { target: nonprofit.id }), []),
+    extra(rpc("page_monthly_covered", { target: nonprofit.id }), 0),
+    extra(rpc("page_recent_sponsors", { target: nonprofit.id, how_many: 1 }), []),
+    extra(rpc("page_thank_you_wall", { target: nonprofit.id, how_many: 200 }), []),
   ]);
   return orgFromRows(nonprofit, items, counts, covered, recent, wall);
 }
@@ -169,6 +176,6 @@ export async function startSponsorship(signup) {
     throw new Error("We couldn't reach the payment server. Check your connection and try again.");
   }
   const body = await response.json().catch(() => ({}));
-  if (!response.ok || !body.clientSecret) throw new Error(body.error ?? "Something went wrong. Please try again.");
+  if (!response.ok || !(body.clientSecret || body.alreadyPaid)) throw new Error(body.error ?? "Something went wrong. Please try again.");
   return body;
 }

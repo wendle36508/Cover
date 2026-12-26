@@ -6,8 +6,9 @@
 // Until the new checkout (phase 3), the Sponsor buttons open the current checkout on give.html.
 
 import { applyBrand, applyTheme, safeImageUrl } from "./brand.js?v=20261125b";
-import { openCheckout, setUpCheckout, showReturnThanks } from "./checkout.js?v=20261224b";
-import { loadLiveOrg } from "./live.js?v=20261125b";
+import { backWasForCheckout, openCheckout, setUpCheckout, showReturnThanks } from "./checkout.js?v=20261226a";
+import { loadLiveOrg } from "./live.js?v=20261226a";
+import { NO_PHOTO } from "./no-photo.js?v=20261226a";
 import { shareLink } from "./share.js";
 import { browseList, factChips, filterOptions, heroWords, profileHeading, profileLabels, readView, sampleOrg, shortIntro, SORTS, viewLink } from "./sponsor-page-logic.js?v=20261126a";
 import { ORGS } from "./orgs.js";
@@ -34,7 +35,7 @@ function link(className, text, href) {
 
 function photoOf(item) {
   const img = el("img");
-  img.src = item.photo || "photos/dog-smile.jpg";
+  img.src = item.photo || NO_PHOTO;
   img.alt = item.name;
   img.loading = "lazy";
   if (item.focus) img.style.objectPosition = item.focus;
@@ -172,7 +173,7 @@ function drawHome() {
   // The photo sits beside the words (never under them), so text never covers a face.
   const hero = el("header", "sp-hero");
   const heroImg = el("img");
-  heroImg.src = safeImageUrl(org.heroPhotoWide) || org.items[0]?.photo || "photos/dog-smile.jpg";
+  heroImg.src = safeImageUrl(org.heroPhotoWide) || org.items[0]?.photo || NO_PHOTO;
   heroImg.alt = "";
   const words = el("div", "dark sp-hero-words");
   // Their own headline and intro when they wrote them; otherwise "Sponsor a dog."
@@ -364,7 +365,7 @@ function drawBrowse() {
 
 function gallery(item) {
   const box = el("div", "sp-gallery");
-  const photos = [{ src: item.photo || "photos/dog-smile.jpg", focus: item.focus }, ...(item.morePhotos ?? []).map((src) => ({ src, focus: "" }))];
+  const photos = [{ src: item.photo || NO_PHOTO, focus: item.focus }, ...(item.morePhotos ?? []).map((src) => ({ src, focus: "" }))];
   const main = el("img", "main");
   const show = (p) => {
     main.src = p.src;
@@ -415,8 +416,8 @@ function shareBox(item) {
     try {
       await navigator.clipboard.writeText(url);
       copy.textContent = "Copied";
-    } catch {
-      copy.textContent = url;
+    } catch { // this browser won't let the page copy: show the link so they can copy it themselves
+      copy.textContent = url.replace(/^https:\/\//, "");
     }
   });
   box.append(copy);
@@ -561,6 +562,7 @@ function followOwnLinks() {
     land(url.hash);
   });
   window.addEventListener("popstate", () => {
+    if (backWasForCheckout()) return; // Back closed the pop-up; the page behind it stays put
     render();
     land(location.hash);
   });
@@ -569,14 +571,28 @@ function followOwnLinks() {
 // ---------- start ----------
 
 async function start() {
-  try {
-    org = await loadLiveOrg(String(params.get("org") ?? "").toLowerCase());
-  } catch {
-    org = null;
-  }
-  org ??= sampleOrg(String(params.get("org") ?? "").toLowerCase(), ORGS); // the "See a sample page" links
+  const slug = String(params.get("org") ?? "").toLowerCase();
+  let unreachable = false;
+  org = sampleOrg(slug, ORGS); // the "See a sample page" links
   if (!org) {
-    $("main").replaceChildren(el("p", "sp-problem", "We couldn't find that page. Check the link, or open it from the nonprofit's dashboard while signed in."));
+    try {
+      org = await loadLiveOrg(slug);
+    } catch (error) {
+      console.warn(error);
+      unreachable = true;
+    }
+  }
+  if (!org) {
+    $("main").replaceChildren(el("p", "sp-problem", unreachable
+      ? "This page didn't load. Check your connection and try again."
+      : "We couldn't find that page. Check the link, or open it from the nonprofit's dashboard while signed in."));
+    if (unreachable) {
+      const again = el("button", "btn btn-primary", "Try again");
+      again.type = "button";
+      again.addEventListener("click", () => location.reload());
+      $("main").append(again);
+      again.style.cssText = "display:block;margin:-72px auto 96px";
+    }
     reveal();
     return;
   }

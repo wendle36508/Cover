@@ -146,3 +146,23 @@ test("checkout now offers gifts and promises the certificate", () => {
   assert.equal(frequencyNote("once", "Burt"), "You'll get a thank-you, Burt's photo certificate and Burt's updates.");
   assert.equal(receiveList(pageSettings({ kind: "animal" }))[0], "A photo certificate to keep or print");
 });
+
+test("a gift made late on New Year's Eve says December on the certificate, wherever the server is", () => {
+  assert.equal(monthYear("2027-01-01T03:30:00Z"), "December 2026");
+  assert.equal(monthYear("2027-01-01T05:30:00Z"), "January 2027");
+  assert.equal(monthYear("nope"), "");
+});
+
+test("a gift whose dog was adopted before it arrived is about the nonprofit, and offers someone to follow", () => {
+  const gift = { nonprofitName: "Lucky Pup Rescue", kind: "animal", recipientName: "Mom", giverName: "Sarah", itemName: "Lucky Pup Rescue", interval: "month",
+    certificateUrl: "https://covergiving.com/c", stopUrl: "https://covergiving.com/s", pickUrl: "https://covergiving.com/updates.html?a=pick&t=p" };
+  const email = giftEmail(gift);
+  assert.equal(email.subject, "Sarah sponsored Lucky Pup Rescue for you");
+  assert.match(email.text, /Sarah sponsored Lucky Pup Rescue for you\. Pick a buddy to follow and you'll get photos and news about them\./);
+  assert.match(email.html, /a=pick&amp;t=p/);
+  assert.doesNotMatch(email.text, /at Lucky Pup Rescue for you|news about Lucky Pup/);
+  assert.doesNotMatch(giftEmail({ ...gift, pickUrl: null }).text, /Pick a buddy|photos and news/, "no one to pick, so nothing promised");
+  const once = giftEmail({ ...gift, interval: "once" });
+  assert.match(once.text, /Sarah made a gift to Lucky Pup Rescue in your name\./);
+  assert.doesNotMatch(once.text, /Pick a buddy/);
+});

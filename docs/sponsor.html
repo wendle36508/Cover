@@ -5,11 +5,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>Sponsor | Cover</title>
+<meta name="description" content="Pick someone to follow at a nonprofit near you. Give any amount, and get photos and news.">
+<meta property="og:title" content="Sponsor a nonprofit near you">
+<meta property="og:description" content="Pick someone to follow, give any amount, and get photos and news.">
+<meta property="og:site_name" content="Cover">
+<meta property="og:image" content="https://covergiving.com/brand/icon-180.png">
 <link rel="icon" href="brand/icon-32.png" type="image/png" sizes="32x32"><link rel="apple-touch-icon" href="brand/icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,600&family=Fraunces:ital,opsz,wght,SOFT@1,144,460,100&family=Space+Grotesk:wght@700&display=swap">
-<link rel="stylesheet" href="css/brand.css?v=20261125d">
-<link rel="stylesheet" href="css/sponsor.css?v=20261127b">
+<link rel="stylesheet" href="css/brand.css?v=20261226a">
+<link rel="stylesheet" href="css/sponsor.css?v=20261226a">
 <script src="https://js.stripe.com/endive/stripe.js"></script>
 <style>html { background: #F4EFE6; } body.sp-wait { visibility: hidden; }</style>
 <script>
@@ -51,9 +56,9 @@
       <p class="co-label">How often</p>
       <div class="co-seg" id="co-freq"></div>
       <label class="co-label" for="co-amount" id="co-amount-label">How much a month</label>
-      <div class="co-amount"><span>$</span><input id="co-amount" name="amount" inputmode="decimal" autocomplete="off" placeholder="25" aria-describedby="co-amount-note"><em id="co-per">a month</em></div>
+      <div class="co-amount"><span>$</span><input id="co-amount" name="amount" inputmode="decimal" autocomplete="off" placeholder="Any amount" aria-describedby="co-amount-note co-amount-error"><em id="co-per">a month</em></div>
       <p class="co-note" id="co-amount-note"></p>
-      <div class="field-error" id="co-amount-error"></div>
+      <div class="field-error" role="alert" id="co-amount-error"></div>
       <div id="co-who-wrap" hidden>
         <p class="co-label">Who it's for</p>
         <div class="co-seg two" id="co-who"><button type="button" data-key="me">For me</button><button type="button" data-key="gift">As a gift</button></div>
@@ -62,23 +67,24 @@
           <div class="field-group"><label for="co-gift-email">Their email</label><input id="co-gift-email" type="email" maxlength="254"></div>
           <div class="field-group"><label for="co-gift-message">A short message <span class="optional">(optional)</span></label><textarea id="co-gift-message" maxlength="300" rows="2"></textarea></div>
           <div class="field-group"><label for="co-send-on">Arrives on</label><input id="co-send-on" type="date"></div>
-          <div class="field-error" id="co-e-gift"></div>
+          <div class="field-error" role="alert" id="co-e-gift"></div>
         </div>
       </div>
       <p class="co-label">You</p>
-      <div class="field-group"><label for="co-first">First name</label><input id="co-first" name="firstName" autocomplete="given-name" maxlength="40"><div class="field-error" id="co-e-firstName"></div></div>
-      <div class="field-group"><label for="co-email">Email</label><input id="co-email" name="email" type="email" autocomplete="email" maxlength="254"><div class="field-error" id="co-e-email"></div></div>
+      <div class="field-group"><label for="co-first">First name</label><input id="co-first" name="firstName" autocomplete="given-name" maxlength="40"><div class="field-error" role="alert" id="co-e-firstName"></div></div>
+      <div class="field-group"><label for="co-email">Email</label><input id="co-email" name="email" type="email" autocomplete="email" maxlength="254"><div class="field-error" role="alert" id="co-e-email"></div></div>
       <div id="co-wall-row">
         <label class="toggle"><input type="checkbox" name="showName" id="co-show-name"> <span>Show my name on their thank-you wall</span></label>
-        <div class="field-group" id="co-initial-group" hidden><label for="co-initial">Last initial <span class="optional">(optional)</span></label><input id="co-initial" name="lastInitial" maxlength="2"><div class="field-error" id="co-e-lastInitial"></div></div>
+        <div class="field-group" id="co-initial-group" hidden><label for="co-initial">Last initial <span class="optional">(optional)</span></label><input id="co-initial" name="lastInitial" maxlength="2"><div class="field-error" role="alert" id="co-e-lastInitial"></div></div>
       </div>
       <label class="toggle"><input type="checkbox" name="isBusiness" id="co-is-business"> I'm giving as a business</label>
-      <div class="field-group" id="co-business-group" hidden><label for="co-business">Business name</label><input id="co-business" name="businessName" maxlength="80"><div class="field-error" id="co-e-businessName"></div></div>
+      <div class="field-group" id="co-business-group" hidden><label for="co-business">Business name</label><input id="co-business" name="businessName" maxlength="80"><div class="field-error" role="alert" id="co-e-businessName"></div></div>
       <div class="fee-box" id="co-fee" hidden>
         <p class="fee-line">Fees: 3% + card processing</p>
         <label class="toggle"><input type="checkbox" id="co-cover-fee"> <span id="co-cover-text"></span></label>
       </div>
       <div class="turnstile" id="co-turnstile"></div>
+      <div class="field-error" role="alert" id="co-check-error"></div>
       <button class="btn btn-primary btn-lg btn-block" type="submit" id="co-submit">Continue</button>
       <p class="fine" id="co-fine"></p>
       <p class="fine">By giving, you agree to Cover's <a href="terms.html" target="_blank" style="text-decoration:underline">terms</a> and <a href="privacy.html" target="_blank" style="text-decoration:underline">privacy policy</a>.</p>
@@ -95,7 +101,7 @@
     </div>
   </div>
 </dialog>
-<script type="module" src="js/sponsor-page.js?v=20261224b"></script>
+<script type="module" src="js/sponsor-page.js?v=20261226a"></script>
 <script>setTimeout(function () { document.body.classList.remove("sp-wait"); }, 8000); // shows the page even if something fails (slow connections get time to load first)</script>
 </body>
 </html>

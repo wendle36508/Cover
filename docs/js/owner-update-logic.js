@@ -27,6 +27,9 @@ export function questionsFor(name, kind, isGroup = false) {
   };
 }
 
+/** How long emails still in the line take. days comes from the server, because there's a daily limit. */
+export const whenDelivered = (days) => (days > 1 ? `over the next ${days} days` : "within a day");
+
 export const people = (n) => `${n} sponsor${n === 1 ? "" : "s"}`;
 
 /** "Thursday at 9am" for an update that has to wait its turn. */
@@ -43,7 +46,7 @@ export function doneWords(name, result) {
   const retry = "If one doesn't go through, Cover tries again by itself.";
   if (result.sponsors === null) return { end: "is on its way", text: `It goes out within a few minutes. ${retry}` };
   if (!result.sponsors) return { end: "is saved", text: `${name} has no sponsors to email right now.` };
-  return { end: "is on its way", text: `${people(result.sponsors)} will get it${result.waiting ? " within a day" : ""}. ${retry}` };
+  return { end: "is on its way", text: `${people(result.sponsors)} will get it${result.waiting ? ` ${whenDelivered(result.waitDays)}` : ""}. ${retry}` };
 }
 
 const COUNT_WORDS = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten"];

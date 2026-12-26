@@ -248,3 +248,20 @@ test("every sponsor email uses the new look", () => {
     assert.match(email.html, /#4B5A2A/, email.subject);
   }
 });
+
+test("while a sponsor's card is failing, the update doesn't say this month's money helped", () => {
+  const email = updateEmail({ ...UPDATE, pastDue: true });
+  assert.match(email.text, /Your gift helps with food, vet care/);
+  assert.doesNotMatch(email.text, /This month, your/);
+});
+
+test("someone who gave once hears their dog went home, in words that fit a one-time gift", () => {
+  const news = { nonprofitName: "Lucky Pup Rescue", kind: "animal", firstName: "Omar", finishedName: "Falkor", ownerNote: "", once: true,
+    pickUrl: "https://covergiving.com/p", stopUrl: "https://covergiving.com/s", manageUrl: null };
+  const email = adoptionEmail(news);
+  assert.match(email.text, /You gave to Lucky Pup Rescue and picked Falkor to follow, so we wanted you to hear the good news\./);
+  assert.match(email.text, /This is the last update about Falkor\./);
+  assert.doesNotMatch(email.text, /keeps helping|new buddy|change or cancel|sponsor/i);
+  assert.match(adoptionEmail({ ...news, giftFrom: "Sarah" }).text, /Sarah gave to Lucky Pup Rescue in your name and picked Falkor to follow/);
+  assert.match(adoptionEmail({ ...news, once: false, giftFrom: "Sarah" }).text, /Sarah's gift keeps helping every animal/);
+});

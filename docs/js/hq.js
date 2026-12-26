@@ -1,7 +1,7 @@
 // hq.js - Cover HQ: live numbers for Cover admins. Refreshes every minute.
 // The database only answers admins (admin_overview), so this page shows nothing to anyone else.
 
-import { amountLabel, whenText } from "./dashboard-logic.js?v=20261224a";
+import { amountLabel, whenText } from "./dashboard-logic.js?v=20261226a";
 import { dollars, einCheckText, eventLabel, healthItems, hqAlerts, hqTiles, sourceRow, syncIssueText, validateBenchmark } from "./hq-logic.js?v=20261224a";
 import { SUPABASE_URL } from "./config.js";
 import { pageUrl, supabase } from "./supabase.js";

@@ -7,7 +7,8 @@
 import { buttonText, dollars, frequency, frequencyNote, FREQUENCIES, GIFTS_READY, latestGiftDay, readAmount, todayIso } from "./checkout-logic.js?v=20261224b";
 import { STRIPE_PUBLISHABLE_KEY, TURNSTILE_SITE_KEY } from "./config.js";
 import { coveredTotalCents, formatCents } from "./fees.js";
-import { startSponsorship } from "./live.js";
+import { startSponsorship } from "./live.js?v=20261226a";
+import { NO_PHOTO } from "./no-photo.js?v=20261226a";
 import { midSentence, validateSponsor } from "./sponsor.js";
 
 const $ = (id) => document.getElementById(id);
@@ -15,18 +16,25 @@ const state = { org: null, item: null, interval: "month", forGift: false, checko
 
 // ---------- robot check (same as today's checkout) ----------
 
+const STRIPE_SCRIPT = "https://js.stripe.com/endive/stripe.js"; // the same one sponsor.html loads
 const TURNSTILE_SCRIPT = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
 let turnstileWidget = null;
 let turnstileToken = "";
 let turnstileLoading = null;
+let turnstileNeedsTap = false; // Cloudflare is showing a box for the donor to tick
 
 function loadTurnstile() {
+  if (typeof globalThis.turnstile?.render === "function") return Promise.resolve();
   turnstileLoading ??= new Promise((resolve, reject) => {
     const script = document.createElement("script");
     script.src = TURNSTILE_SCRIPT;
     script.async = true;
     script.onload = resolve;
-    script.onerror = () => reject(new Error("The robot check didn't load."));
+    script.onerror = () => {
+      turnstileLoading = null; // so the next try loads it again
+      script.remove();
+      reject(new Error("The robot check didn't load."));
+    };
     document.head.append(script);
   });
   return turnstileLoading;
@@ -43,15 +51,25 @@ async function startTurnstile() {
       appearance: "interaction-only",
       callback: (token) => (turnstileToken = token),
       "expired-callback": () => (turnstileToken = ""),
+      "before-interactive-callback": () => (turnstileNeedsTap = true),
+      "after-interactive-callback": () => (turnstileNeedsTap = false),
     });
   } catch (error) {
     console.warn(error);
   }
 }
 
-async function takeTurnstileToken() {
-  if (!TURNSTILE_SITE_KEY) return "";
-  for (let waited = 0; !turnstileToken && waited < 8000; waited += 250) await new Promise((r) => setTimeout(r, 250));
+/** Wait for the robot check while the form (and the check's box) is still on screen. Returns a problem to show, or "". */
+async function robotCheckProblem() {
+  if (!TURNSTILE_SITE_KEY || turnstileToken) return "";
+  if (turnstileWidget === null) await startTurnstile(); // it didn't load earlier: try again
+  for (let waited = 0; !turnstileToken && !turnstileNeedsTap && turnstileWidget !== null && waited < 8000; waited += 250) await new Promise((r) => setTimeout(r, 250));
+  if (turnstileToken) return "";
+  if (turnstileNeedsTap) return "Tick the box above, then press Continue again.";
+  return "The robot check didn't load, so we can't take your gift here yet. Refresh the page, or open it in another browser like Safari or Chrome.";
+}
+
+function takeTurnstileToken() {
   const token = turnstileToken;
   turnstileToken = "";
   if (turnstileWidget !== null) globalThis.turnstile?.reset(turnstileWidget);
@@ -127,8 +145,10 @@ export function openCheckout(org, item) {
   state.forGift = false;
   removeCardForm();
   $("co-form").reset();
+  $("co-business-group").hidden = true; // reset() unticks the boxes but doesn't close what they opened
+  $("co-initial-group").hidden = true;
   for (const e of document.querySelectorAll("#co-form .field-error")) e.textContent = "";
-  $("co-photo").src = item.photo || "photos/dog-smile.jpg";
+  $("co-photo").src = item.photo || NO_PHOTO;
   $("co-photo").style.objectPosition = item.focus ?? "";
   $("co-title").textContent = `Sponsor ${item.name}`;
   $("co-sub").textContent = org.name;
@@ -139,6 +159,7 @@ export function openCheckout(org, item) {
   redraw();
   step("co-form");
   $("checkout").showModal();
+  history.pushState({ coverCheckout: true }, ""); // so the phone's Back button closes the pop-up, not the page
   $("co-amount").focus();
   startTurnstile();
 }
@@ -156,8 +177,20 @@ function readForm() {
   return values;
 }
 
+/** Bring the first thing that needs fixing into view, with the cursor in it (the pop-up may be scrolled past it). */
+function showFirstProblem() {
+  const box = [...$("co-form").querySelectorAll(".field-error")].find((e) => e.textContent && e.offsetParent);
+  if (!box) return;
+  const field = { "co-amount-error": "co-amount", "co-e-firstName": "co-first", "co-e-email": "co-email", "co-e-businessName": "co-business", "co-e-lastInitial": "co-initial",
+    "co-e-gift": $("co-gift-name").value.trim() ? "co-gift-email" : "co-gift-name" }[box.id];
+  if (field) $(field).focus({ preventScroll: true });
+  box.scrollIntoView({ block: "center" });
+}
+
 async function submit(event) {
   event.preventDefault();
+  if ($("co-submit").disabled) return;
+  $("co-check-error").textContent = "";
   const amount = readAmount($("co-amount").value, state.interval);
   $("co-amount-error").textContent = amount.error ?? "";
   const values = readForm();
@@ -173,7 +206,18 @@ async function submit(event) {
     giftError = !gift.name || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(gift.email) ? "Add their name and email." : "";
   }
   $("co-e-gift").textContent = giftError; // cleared when they switch back to "For me"
-  if (amount.error || !checked.ok || giftError) return;
+  if (amount.error || !checked.ok || giftError) return showFirstProblem();
+  const button = $("co-submit");
+  const words = button.textContent;
+  button.disabled = true;
+  button.textContent = "One moment…";
+  const run = payRun;
+  const problem = await robotCheckProblem();
+  button.disabled = false;
+  button.textContent = words;
+  if (run !== payRun || !$("checkout").open) return; // they closed it while waiting
+  $("co-check-error").textContent = problem;
+  if (problem) return showFirstProblem();
   // What the card is charged (with the fee if they chose to cover it), for the receipt line on the thank-you.
   await pay({ ...checked.values, amountCents: amount.cents, chargedCents: chargedCents(), gift });
 }
@@ -189,11 +233,27 @@ function removeCardForm() {
   $("co-pay-mount").replaceChildren();
 }
 
+/** Stripe's script loads with the page. If that failed (a weak connection), try once more. */
+function loadStripe() {
+  if (typeof globalThis.Stripe === "function") return Promise.resolve();
+  return new Promise((done) => {
+    const script = document.createElement("script");
+    script.src = STRIPE_SCRIPT;
+    script.onload = script.onerror = done;
+    document.head.append(script);
+    setTimeout(done, 15000);
+  });
+}
+
 function payError(message) {
   $("co-pay-status").textContent = message;
   $("co-pay-status").classList.add("error");
   $("co-pay-status").hidden = false;
 }
+
+// The card form that was opened last, until it's paid: { id, values, interval, item }. If the donor leaves it and
+// asks for another, Cover's server first checks whether this one was paid, so nobody pays twice by accident.
+let lastForm = null;
 
 async function pay(values) {
   removeCardForm(); // anything left from an earlier try
@@ -202,9 +262,13 @@ async function pay(values) {
   $("co-pay-status").textContent = "Loading the secure payment form…";
   $("co-pay-status").classList.remove("error");
   $("co-pay-status").hidden = false;
-  if (!STRIPE_PUBLISHABLE_KEY || typeof globalThis.Stripe !== "function") return payError("Payments aren't switched on yet. Please check back soon.");
+  if (!STRIPE_PUBLISHABLE_KEY) return payError("Payments aren't switched on yet. Please check back soon.");
+  await loadStripe();
+  if (run !== payRun) return;
+  if (typeof globalThis.Stripe !== "function") return payError("The secure card form didn't load. Refresh the page, or open it in another browser like Safari or Chrome. You haven't been charged.");
   try {
-    const { clientSecret, stripeAccount } = await startSponsorship({
+    const { clientSecret, sessionId, stripeAccount, alreadyPaid } = await startSponsorship({
+      earlierSession: lastForm?.id,
       slug: state.org.slug,
       itemId: state.item.id,
       firstName: values.firstName,
@@ -218,13 +282,25 @@ async function pay(values) {
       gift: values.gift,
       coverFee: state.org.feeOn === true && $("co-cover-fee").checked,
       returnTo: "sponsor",
-      turnstileToken: await takeTurnstileToken(),
+      turnstileToken: takeTurnstileToken(),
     });
+    if (alreadyPaid) {
+      const paid = lastForm;
+      lastForm = null;
+      if (run !== payRun || !paid) return;
+      Object.assign(state, { interval: paid.interval, item: paid.item });
+      removeCardForm();
+      showThanks(paid.values);
+      $("co-done-fine").textContent = `Your first payment went through, so you weren't charged again. ${$("co-done-fine").textContent}`;
+      return;
+    }
+    lastForm = { id: sessionId, values, interval: state.interval, item: state.item };
     if (run !== payRun) return; // they went back or closed the pop-up while this loaded
     const stripe = globalThis.Stripe(STRIPE_PUBLISHABLE_KEY, { stripeAccount });
     const form = await stripe.createEmbeddedCheckoutPage({
       fetchClientSecret: () => Promise.resolve(clientSecret),
       onComplete: () => {
+        lastForm = null;
         removeCardForm();
         showThanks(values);
       },
@@ -258,12 +334,27 @@ export function showReturnThanks(org) {
   step("co-done");
   $("co-title").textContent = "Thank you!";
   $("co-sub").textContent = org.name;
-  $("co-photo").src = org.items[0]?.photo || "photos/dog-smile.jpg";
+  $("co-photo").src = org.items[0]?.photo || NO_PHOTO;
   $("co-thanks-title").textContent = "Your gift is on its way.";
   $("co-thanks-body").textContent = `We're confirming it with ${org.name}. Your receipt will arrive by email.`;
   $("co-thanks-sig").textContent = `— ${org.name}`;
   $("co-done-fine").textContent = "";
   $("checkout").showModal();
+}
+
+// ---------- the Back button ----------
+
+let steppingBack = false; // the pop-up closed some other way, and we're taking its history step back out
+
+/** The browser went back: was that about the pop-up (closing it), and not about the page behind it? */
+export function backWasForCheckout() {
+  if (steppingBack) {
+    steppingBack = false;
+    return true;
+  }
+  if (!$("checkout").open) return false;
+  $("checkout").close();
+  return true;
 }
 
 // ---------- wiring ----------
@@ -285,6 +376,11 @@ export function setUpCheckout() {
     removeCardForm();
     step("co-form");
   });
-  $("checkout").addEventListener("close", removeCardForm); // Esc or the back gesture closes it too
+  $("checkout").addEventListener("close", () => { // Esc or the Back button closes it too
+    removeCardForm();
+    if (!history.state?.coverCheckout) return;
+    steppingBack = true;
+    history.back();
+  });
   $("co-done-close").addEventListener("click", () => $("checkout").close());
 }

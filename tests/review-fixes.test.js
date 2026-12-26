@@ -29,7 +29,7 @@ test("checkout: a payment form that comes back late (after Go back or close) is 
     assert.ok(js.indexOf("if (run !== payRun) return form.destroy?.();") < js.indexOf(mount), `${file}: checked before mounting`);
   }
   const co = read("js/checkout.js");
-  assert.match(co, /\$\("checkout"\)\.addEventListener\("close", removeCardForm\)/, "Esc and the back gesture cancel it too");
+  assert.match(co, /\$\("checkout"\)\.addEventListener\("close", \(\) => \{[^\n]*\n\s*removeCardForm\(\);/, "Esc and the back gesture cancel it too");
   assert.match(co, /\$\("co-e-gift"\)\.textContent = giftError;/, "the gift error clears when they switch to For me");
   assert.match(co, /lastInitial: "", \.\.\.checked\.errors/);
   assert.match(co, /const charged = values\.chargedCents \?\? values\.amountCents;/, "the receipt line names what was charged");

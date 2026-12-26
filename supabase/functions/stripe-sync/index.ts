@@ -9,7 +9,7 @@
 // anything in Stripe: each call is built to fail on purpose (made-up ids, an invalid field), so a
 // "missing permission" answer is the only thing that counts as a problem.
 
-import { adminDatabase, json, STRIPE_API_VERSION, stripeClient, stripeKey } from "../_shared/clients.ts";
+import { adminDatabase, cancelUnpaidBills, json, payWithNewCard, STRIPE_API_VERSION, stripeClient, stripeKey } from "../_shared/clients.ts";
 import { alreadyEnded, CARD_CLOSE_AFTER_DAYS, keyCheckVerdict, syncAction } from "../_shared/sponsorship.js";
 
 const OPEN_STATUSES = ["pending", "active", "past_due"];
@@ -82,6 +82,8 @@ async function resync() {
       if (!stripeSays) continue;
       checked += 1;
       const action = syncAction(sponsor, stripeSays);
+      // Someone who closed Stripe's card page early still gets their new card used, the same night.
+      if (!action && sponsor.status === "past_due" && sponsor.stripe_subscription_id) await payWithNewCard(sponsor.stripe_subscription_id, account);
       if (!action) continue;
       if (action.set) {
         const { error } = await db.from("sponsors").update(action.set).eq("id", sponsor.id).eq("status", sponsor.status);
@@ -115,6 +117,8 @@ async function closeFailedCards(db: ReturnType<typeof adminDatabase>, stripe: Re
     const account = accounts.get(sponsor.nonprofit_id);
     if (!account || !sponsor.stripe_subscription_id) continue;
     try {
+      // Never end a gift that's paid up, or whose new card works.
+      if (["current", "paid"].includes(await payWithNewCard(sponsor.stripe_subscription_id, account))) continue;
       try {
         await stripe.subscriptions.cancel(sponsor.stripe_subscription_id, {
           cancellation_details: { comment: `Closed by Cover: the card kept failing for ${CARD_CLOSE_AFTER_DAYS} days.` },
@@ -126,6 +130,7 @@ async function closeFailedCards(db: ReturnType<typeof adminDatabase>, stripe: Re
       const { error: updateError } = await db.from("sponsors").update({ status: "canceled", ended_reason: "card_failed" })
         .eq("id", sponsor.id).in("status", ["past_due", "canceled"]);
       if (updateError) throw updateError;
+      await cancelUnpaidBills(sponsor.stripe_subscription_id, account);
       closed += 1;
     } catch (failure) {
       errors += 1;
@@ -168,6 +173,16 @@ async function checkStripeKey() {
     probe("Create checkout sessions (on a nonprofit's account)", "/v1/checkout/sessions", "POST", target, "mode=subscription&line_items[0][quantity]=0"),
     probe("Read checkout sessions (on a nonprofit's account)", "/v1/checkout/sessions/cs_live_CoverKeyCheck", "GET", target),
     probe("Read subscriptions (on a nonprofit's account)", "/v1/subscriptions/sub_CoverKeyCheck", "GET", target),
+    probe("Close checkout sessions", "/v1/checkout/sessions/cs_live_CoverKeyCheck/expire", "POST", target),
+    probe("Change a gift's amount", "/v1/subscriptions/sub_CoverKeyCheck", "POST", target, "proration_behavior=none"),
+    probe("Cancel a gift", "/v1/subscriptions/sub_CoverKeyCheck", "DELETE", target),
+    probe("Create products", "/v1/products", "POST", target, "name="),
+    probe("Open the card update page", "/v1/billing_portal/sessions", "POST", target, "customer=cus_CoverKeyCheck"),
+    probe("Set up the card update page", "/v1/billing_portal/configurations", "POST", target, "features[invoice_history][enabled]=not_a_real_value"),
+    probe("Read invoices", "/v1/invoices/in_CoverKeyCheck", "GET", target),
+    probe("Read invoice payments", "/v1/invoice_payments?invoice=in_CoverKeyCheck", "GET", target),
+    probe("Pay an unpaid bill with a new card", "/v1/invoices/in_CoverKeyCheck/pay", "POST", target),
+    probe("Cancel an unpaid bill", "/v1/invoices/in_CoverKeyCheck/void", "POST", target),
   ]);
   const missing = results.filter((r) => r.verdict === "missing_permission" || r.verdict === "unknown");
   return { key: keyKind, testedOnRealAccount: Boolean(account), ok: missing.length === 0, missing: missing.map((r) => r.label), results };

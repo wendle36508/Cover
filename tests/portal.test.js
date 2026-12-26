@@ -7,7 +7,7 @@ import {
   adoptionEmail, makeManageToken, manageLinkEmail, manageUrl, normalizeEmail, readManageToken, updateEmail,
 } from "../supabase/functions/_shared/email.js";
 import {
-  amountChange, BadInput, canChange, cardSession, cardSummary, giftView, MAX_MONTHLY_CENTS, MIN_MONTHLY_CENTS, nextChargeDate, paymentRows,
+  amountChange, BadInput, canChange, cardSession, cardSummary, giftView, MAX_MONTHLY_CENTS, MIN_MONTHLY_CENTS, nextChargeDate, paymentRows, replacementProduct,
   portalConfiguration, readAmountCents, visibleSponsorships,
 } from "../supabase/functions/_shared/portal.js";
 
@@ -82,6 +82,15 @@ test("amounts in dollars become cents, within Cover's limits", () => {
   }
 });
 
+test("the product Stripe files away at checkout is replaced by one with the same words", () => {
+  const withProduct = (product) => ({ items: { data: [{ id: "si_1", price: { product } }] } });
+  assert.deepEqual(replacementProduct(withProduct({ id: "prod_1", active: false, name: "Monthly sponsorship", description: "Following Burt" })), { name: "Monthly sponsorship", description: "Following Burt" });
+  assert.deepEqual(replacementProduct(withProduct({ id: "prod_1", active: false, name: "Monthly sponsorship", description: null })), { name: "Monthly sponsorship" });
+  assert.equal(replacementProduct(withProduct({ id: "prod_2", active: true, name: "Monthly sponsorship" })), null, "a normal product is kept");
+  assert.equal(replacementProduct(withProduct("prod_3")), null);
+  assert.equal(replacementProduct(null), null);
+});
+
 test("a new amount keeps the same product and starts with the next charge", () => {
   const subscription = { items: { data: [{ id: "si_1", price: { product: "prod_1", unit_amount: 2500 } }] } };
   assert.deepEqual(amountChange(subscription, 3000), {
@@ -90,6 +99,7 @@ test("a new amount keeps the same product and starts with the next charge", () =
   });
   const expanded = { items: { data: [{ id: "si_1", price: { product: { id: "prod_2" } } }] } };
   assert.equal(amountChange(expanded, 1000).items[0].price_data.product, "prod_2");
+  assert.equal(amountChange(expanded, 1000, "prod_new").items[0].price_data.product, "prod_new");
   assert.throws(() => amountChange({ items: { data: [] } }, 1000), BadInput);
   assert.throws(() => amountChange(null, 1000), BadInput);
 });
@@ -181,4 +191,12 @@ test("Stripe's card screen only updates cards (cancel stays on Cover so its reco
   assert.equal(session.flow_data.type, "payment_method_update");
   assert.equal(session.flow_data.after_completion.redirect.return_url, "https://covergiving.com/gifts.html");
   assert.doesNotMatch(JSON.stringify(session), /t=/, "the secret link never goes to Stripe");
+});
+
+test("the card shown is the gift's own, or the one just added on Stripe's page", () => {
+  const card = (last4) => ({ type: "card", card: { brand: "mastercard", last4, exp_month: 4, exp_year: 2030 } });
+  const customer = { invoice_settings: { default_payment_method: card("4444") } };
+  assert.equal(cardSummary({ default_payment_method: null, customer }).label, "Mastercard ending 4444");
+  assert.equal(cardSummary({ default_payment_method: card("4242"), customer }).label, "Mastercard ending 4242");
+  assert.equal(cardSummary({ default_payment_method: null, customer: "cus_1" }), null);
 });

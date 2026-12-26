@@ -8,7 +8,7 @@
 import { applyBrand, pageLinks, safeImageUrl } from "./brand.js";
 import { STRIPE_PUBLISHABLE_KEY } from "./config.js";
 import { coveredTotalCents, formatCents } from "./fees.js";
-import { loadLiveOrg, startSponsorship, usesNewPage } from "./live.js?v=20261125c";
+import { loadLiveOrg, startSponsorship, usesNewPage } from "./live.js?v=20261226a";
 import { newPageLink } from "./sponsor-page-logic.js";
 import { TURNSTILE_SITE_KEY } from "./config.js";
 import { ORGS, SHARED_FAQ } from "./orgs.js";
@@ -642,26 +642,21 @@ async function start() {
   // This nonprofit uses the new sponsor page: send the visitor there (same nonprofit, same dog) before
   // anything of this page shows. Not after a checkout on this page (session_id), so the thank-you shows here.
   if (!params.has("session_id")) {
-    let forward = false;
-    try {
-      // The made-up samples always use the new page (Nov 26, 2026); real nonprofits once Cover switches them.
-      forward = Object.hasOwn(ORGS, requestedSlug);
-      if (!forward) forward = await usesNewPage(requestedSlug);
-    } catch {
-      forward = false; // can't tell: show this page as before
-    }
+    // The made-up samples always use the new page (Nov 26, 2026); real nonprofits once Cover switches them.
+    // If Cover can't be reached, the new page is the one that can say so and offer "Try again".
+    const forward = Object.hasOwn(ORGS, requestedSlug) || await usesNewPage(requestedSlug).catch(() => true);
     if (forward) {
       location.replace(newPageLink(location.search));
       return;
     }
   }
-  reveal();
-  let live = null;
-  try {
-    live = await loadLiveOrg(requestedSlug);
-  } catch (error) {
-    console.warn("Couldn't load the live page; showing the demo instead.", error);
+  const live = await loadLiveOrg(requestedSlug).catch((error) => console.warn("Couldn't load the live page.", error));
+  // A mistyped link or an outage never shows a made-up nonprofit: the new page says what's wrong.
+  if (!Object.hasOwn(ORGS, requestedSlug) && !live) {
+    location.replace(newPageLink(location.search));
+    return;
   }
+  reveal();
   if (live?.newPage && !params.has("session_id")) {
     location.replace(newPageLink(location.search));
     return;
@@ -674,7 +669,7 @@ async function start() {
     if (params.has("session_id")) showReturnThanks();
     return;
   }
-  const demoKey = ORGS[requestedSlug] ? requestedSlug : "rescue";
+  const demoKey = requestedSlug;
   const saved = sponsorsFor(demoKey);
   org = { ...saved.reduce((current, record) => withNewSponsor(current, record.itemName), ORGS[demoKey]), slug: demoKey, live: false };
   drawAll(latestFromRecord(saved.at(-1)));

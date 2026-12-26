@@ -71,7 +71,8 @@ test("adoption note: the usual case", () => {
 test("adoption note never says they were moved, and handles nobody else on the page and programs", () => {
   assert.ok(!/now following/i.test(adoptionEmail(base).text), "sponsors are asked, never moved automatically");
   const alone = adoptionEmail({ ...base, pickUrl: null, ownerNote: "" });
-  assert.match(alone.text, /news from the whole rescue/);
+  assert.match(alone.text, /no one else on their page to follow right now\./);
+  for (const email of [adoptionEmail(base), alone]) assert.doesNotMatch(email.text, /keep you posted|whole rescue|monthly gift/i, "promises only what Cover sends");
   assert.ok(!alone.html.includes("Pick a new buddy"));
   const program = adoptionEmail({ ...base, kind: "program", finishedName: "Family Night" });
   assert.equal(program.subject, "Family Night has wrapped up");

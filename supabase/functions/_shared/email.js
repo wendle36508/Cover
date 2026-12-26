@@ -160,7 +160,7 @@ const FONTS = '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?fa
 const GAP = "&nbsp;&nbsp;&nbsp;"; // between footer links (the brand uses no dot separators)
 
 const MANAGE_LINK_TEXT = "Manage my gift";
-const REPLY_FOOTER = "To change or cancel your monthly gift, just reply to this email.";
+const REPLY_FOOTER = "To change or cancel your gift, just reply to this email.";
 const WALL_LINK_TEXT = "Take my name off the thank-you wall";
 
 /** Make text safe to put inside an email's HTML. */
@@ -293,26 +293,32 @@ export function fromLine(nonprofitName) {
 
 /**
  * The note sponsors get when what they follow is adopted (animals) or finished (programs).
- * details: { nonprofitName, kind, firstName, finishedName, ownerNote, pickUrl, stopUrl, wallUrl, manageUrl }
+ * details: { nonprofitName, kind, firstName, finishedName, ownerNote, pickUrl, stopUrl, wallUrl, manageUrl, giftFrom, once }
+ * once: they gave one time, so there's no gift that keeps going and no one new to pick.
+ * Updates are only ever about someone they follow, so this never promises news from the whole nonprofit (Dec 26, 2026).
  * wallUrl (optional) is only given to sponsors whose name is on the thank-you wall.
  * Tanner's call (Nov 14): sponsors are never moved to a new buddy automatically. They go back to
  * following the whole nonprofit, and the email asks if they'd like to pick someone new.
  * pickUrl is null when there's no one else on the page to pick.
  */
 export function adoptionEmail(details) {
-  const { nonprofitName, kind, firstName, finishedName, ownerNote, pickUrl, stopUrl, wallUrl, manageUrl: manage, giftFrom } = details;
+  const { nonprofitName, kind, firstName, finishedName, ownerNote, stopUrl, wallUrl, manageUrl: manage, giftFrom, once = false } = details;
+  const pickUrl = once ? null : details.pickUrl;
   const wall = wallLink(wallUrl);
-  const footer = manageFooter(manage, giftFrom);
+  const footer = once && !giftFrom ? { text: "", html: "" } : manageFooter(manage, giftFrom); // a one-time gift has nothing to manage
   const animal = kind === "animal";
   const subject = animal ? `${finishedName} went home!` : `${finishedName} has wrapped up`;
   const news = animal
     ? `Big news from ${nonprofitName}: ${finishedName} was adopted and went home.`
     : `${finishedName} at ${nonprofitName} has wrapped up. Thank you for being part of it.`;
-  const whole = animal ? "rescue" : "nonprofit";
-  const gift = `Your monthly gift keeps helping ${animal ? "every animal" : "everything"} at ${nonprofitName}, just like before.`;
-  const ask = pickUrl
-    ? `Would you like to follow ${animal ? "a new buddy" : "something new"}? Pick one and you'll get their updates. If not, no problem: we'll keep you posted with news from the whole ${whole}.`
-    : `There's no one else on their page right now, so we'll keep you posted with news from the whole ${whole}.`;
+  const whose = giftFrom ? `${giftFrom}'s gift` : "Your gift";
+  const gift = once
+    ? `${giftFrom ? `${giftFrom} gave to ${nonprofitName} in your name` : `You gave to ${nonprofitName}`} and picked ${finishedName} to follow, so we wanted you to hear the good news.`
+    : `${whose} keeps helping ${animal ? "every animal" : "everything"} at ${nonprofitName}, just like before.`;
+  const ask = once ? `This is the last update about ${finishedName}.`
+    : pickUrl ? `Would you like to follow ${animal ? "a new buddy" : "something new"}? Pick one and you'll get their updates. If not, there's nothing you need to do.`
+    : `There's no one else on their page to follow right now.${manage && !giftFrom ? " When there is, you can pick them on My sponsorships." : ""}`;
+  const thanks = giftFrom || once ? `Thank you for being on ${finishedName}'s team.` : "Thank you for being a sponsor.";
   const button = animal ? "Pick a new buddy" : "Pick what to follow";
 
   const text = textLines([
@@ -324,7 +330,7 @@ export function adoptionEmail(details) {
     "",
     ask,
     pickUrl ? `${button}: ${pickUrl}\n` : "",
-    `Thank you for being a sponsor.`,
+    thanks,
     `${nonprofitName}, via Cover`,
     "",
     "---",
@@ -343,7 +349,7 @@ export function adoptionEmail(details) {
       para(e(gift)),
       para(e(ask), { margin: "0 0 24px" }),
       pickUrl ? buttonHtml(button, pickUrl) : "",
-      para(`Thank you for being a sponsor.<br>${e(nonprofitName)}`, { margin: "24px 0 0" }),
+      para(`${e(thanks)}<br>${e(nonprofitName)}`, { margin: "24px 0 0" }),
     ].join("\n"),
     footer: [footer.html, `<a href="${e(stopUrl)}" style="color:${INK_SOFT}">Stop these updates</a>${wall.html}`, sentBy(nonprofitName)],
   });
@@ -355,9 +361,10 @@ export function adoptionEmail(details) {
  * What a gift helps with, for the update email's "this month" line:
  * { title: "This month, your $25 helped with", text: "Food, vet care... for every dog at Lucky Pup Rescue." }
  */
-function giftHelpsLines({ nonprofitName, kind, one, helps, amountCents, interval, giftFrom }) {
+function giftHelpsLines({ nonprofitName, kind, one, helps, amountCents, interval, giftFrom, pastDue }) {
   const amount = amountPhrase(amountCents, interval);
   const title = giftFrom ? `${giftFrom}'s gift helps with`
+    : pastDue ? "Your gift helps with" // this month's payment hasn't gone through, so don't say it did
     : amount && interval === "year" ? `Your ${amount} helps with`
     : amount && interval !== "once" ? `This month, your ${dollars(amountCents)} helped with`
     : "Your gift helps with";
@@ -391,7 +398,7 @@ function answerLabels(itemName, kind, isGroup) {
 /**
  * An owner's update about one dog or program, sent to its sponsors (the one-minute update, approved Dec 23).
  * details: { nonprofitName, kind, firstName, itemName, isGroup, body, feeling, needs, photoUrl, photoFocus, stopUrl, wallUrl, manageUrl,
- *            giftFrom, startedAt, givenAt, firstUpdate, amountCents, interval, helps, one, sentAt }
+ *            giftFrom, startedAt, givenAt, firstUpdate, amountCents, interval, helps, one, sentAt, pastDue }
  * photoUrl, feeling and needs are optional; photoUrl must be an https address (checked by the database too).
  * startedAt: when they started following this one. givenAt: when a one-time gift was given.
  */
@@ -613,19 +620,28 @@ export function welcomeEmail(details) {
 
 /**
  * The email the person who was GIVEN a sponsorship gets on the day the giver picked.
- * details: { nonprofitName, kind, recipientName, giverName, itemName, interval, message, certificateUrl, stopUrl, photoUrl, photoFocus }
+ * details: { nonprofitName, kind, recipientName, giverName, itemName, interval, message, certificateUrl, stopUrl, photoUrl, photoFocus, pickUrl }
+ * itemName is the nonprofit's own name when there's no one to follow (the dog was adopted before the gift day);
+ * pickUrl then lets them choose someone.
  */
 export function giftEmail(details) {
-  const { nonprofitName, recipientName, giverName, itemName, interval, message, certificateUrl: cert, stopUrl, photoUrl, photoFocus } = details;
+  const { nonprofitName, kind, recipientName, giverName, itemName, interval, message, certificateUrl: cert, stopUrl, photoUrl, photoFocus } = details;
+  const wholeOrg = itemName === nonprofitName;
   const once = interval === "once";
   const subject = `${giverName} sponsored ${itemName} for you`;
+  const pickUrl = wholeOrg && !once ? safePhoto(details.pickUrl) : null; // https only
+  const pickWords = kind === "animal" ? "Pick a buddy to follow" : "Pick what to follow";
+  const certificateLine = `Here's your ${wholeOrg ? "" : "photo "}certificate to keep or print.`;
   const lines = once
-    ? [`${giverName} made a gift to ${nonprofitName} in your name, for ${itemName}.`, "Here's your photo certificate to keep or print."]
-    : [`${giverName} sponsored ${itemName} at ${nonprofitName} for you. You'll get photos and news about ${itemName} along the way.`, "Here's your photo certificate to keep or print."];
+    ? [`${giverName} made a gift to ${nonprofitName} in your name${wholeOrg ? "" : `, for ${itemName}`}.`, certificateLine]
+    : wholeOrg
+    ? [`${giverName} sponsored ${nonprofitName} for you.${pickUrl ? ` ${pickWords} and you'll get photos and news about them.` : ""}`, certificateLine]
+    : [`${giverName} sponsored ${itemName} at ${nonprofitName} for you. You'll get photos and news about ${itemName} along the way.`, certificateLine];
   const text = [`Hi ${recipientName},`, "", ...lines.flatMap((l) => [l, ""]), ...(message ? [`"${message}" (${giverName})`, ""] : []),
-    `Your certificate: ${cert}`, "", `With thanks,`, `${nonprofitName}, via Cover`, ...(once ? [] : ["", "---", `Stop these updates: ${stopUrl}`])].join("\n");
+    ...(pickUrl ? [`${pickWords}: ${pickUrl}`, ""] : []), `Your certificate: ${cert}`, "", `With thanks,`, `${nonprofitName}, via Cover`, ...(once ? [] : ["", "---", `Stop these updates: ${stopUrl}`])].join("\n");
   const html = afterSignupHtml({
     eyebrow: nonprofitName, heading: `A gift from ${giverName}`, greeting: `Hi ${recipientName},`, lines, quote: message || null,
+    list: pickUrl ? para(`<a href="${e(pickUrl)}" style="color:${MOSS};font-weight:600">${pickWords}</a>`) : "",
     buttonText: "See my certificate", buttonUrl: cert, closing: ["With thanks,", nonprofitName], photo: photoHtml(photoUrl, itemName, 300, photoFocus),
     footer: `${once ? "" : `<a href="${e(stopUrl)}" style="color:${INK_SOFT}">Stop these updates</a><br>`}${sentBy(nonprofitName)}`,
   });
@@ -760,11 +776,14 @@ export function dayLabel(isoDay) {
  */
 export function giftSetEmail(details) {
   const { nonprofitName, giverName, recipientName, itemName, sendOn, today, message, certificateUrl: cert, manageUrl: manage, interval } = details;
+  const wholeOrg = itemName === nonprofitName; // no one to follow (adopted right after the gift was bought)
   const arrivesToday = !sendOn || sendOn <= today;
   const when = arrivesToday ? "today" : `on ${dayLabel(sendOn)}`;
   const subject = `Your gift for ${recipientName} is set`;
   const lines = [
-    `Thank you. We'll email ${recipientName} ${when} with ${itemName}'s photo certificate${message ? " and your message" : ""}. From then on, they'll get the photos and news.`,
+    wholeOrg
+      ? `Thank you. We'll email ${recipientName} ${when} with their certificate${message ? " and your message" : ""}.`
+      : `Thank you. We'll email ${recipientName} ${when} with ${itemName}'s photo certificate${message ? " and your message" : ""}. From then on, they'll get the photos and news.`,
     arrivesToday ? "Here's a preview of the certificate they'll get." : `Here's a preview of the certificate. To change the day or your message before then, just reply to this email.`,
   ];
   const footer = interval === "once" ? { text: "", html: "" } : manageFooter(manage);

@@ -25,7 +25,8 @@ test("the questions fit a dog, a group and a food program", () => {
 test("the last screen only says what really happened", () => {
   const say = (result) => { const w = doneWords("Falkor", result); return `${w.end}: ${w.text}`; };
   assert.match(say({ sponsors: 6, waiting: 0 }), /^is on its way: 6 sponsors will get it\. If one doesn't go through/);
-  assert.match(say({ sponsors: 6, waiting: 4 }), /6 sponsors will get it within a day\./);
+  assert.match(say({ sponsors: 6, waiting: 4, waitDays: 1 }), /6 sponsors will get it within a day\./);
+  assert.match(say({ sponsors: 200, waiting: 180, waitDays: 3 }), /200 sponsors will get it over the next 3 days\./);
   assert.match(say({ sponsors: null, waiting: null }), /within a few minutes/);
   assert.match(say({ sponsors: 0 }), /^is saved: Falkor has no sponsors/);
   assert.match(say({ emailsOn: false, sponsors: 0 }), /aren't switched on yet/);

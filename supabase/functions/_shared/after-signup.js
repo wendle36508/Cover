@@ -25,10 +25,10 @@ function displayName(sponsor) {
   return sponsor.last_initial ? `${sponsor.first_name} ${sponsor.last_initial}.` : sponsor.first_name;
 }
 
-/** "November 2026". */
+/** "November 2026", in Eastern time: a gift made late on December 31 says December. */
 export function monthYear(iso) {
   const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? "" : `${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+  return Number.isNaN(d.getTime()) ? "" : new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", month: "long", year: "numeric" }).format(d);
 }
 
 const httpsOnly = (url) => (typeof url === "string" && /^https:\/\/[^\s"'<>]+$/.test(url) ? url : null);
