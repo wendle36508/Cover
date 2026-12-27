@@ -51,16 +51,16 @@ test("on a sample page, Sponsor explains instead of opening checkout", () => {
   assert.equal((js.match(/openCheckout\(/g) ?? []).length, 1, "no other way into checkout");
   assert.match(js, /org = sampleOrg\(slug, ORGS\); \/\/ the "See a sample page" links/, "samples only open by name");
   assert.match(js, /Sample page\. This nonprofit is made up, so nothing here is charged\./);
-  assert.match(read("sponsor.html"), /js\/sponsor-page\.js\?v=20261226a/);
-  assert.match(read("sponsor.html"), /css\/sponsor\.css\?v=20261226a/);
+  assert.match(read("sponsor.html"), /js\/sponsor-page\.js\?v=20261227a/);
+  assert.match(read("sponsor.html"), /css\/sponsor\.css\?v=20261227a/);
 });
 
 test("the sample links go straight to the new page, and old sample links forward there", () => {
   const nonprofits = read("nonprofits.html");
   for (const slug of ["rescue", "youth", "pantry"]) assert.match(nonprofits, new RegExp(`href="sponsor\\.html\\?org=${slug}"`));
   assert.doesNotMatch(nonprofits, /give\.html\?org=/);
-  assert.match(read("js/give.js"), /forward = Object\.hasOwn\(ORGS, requestedSlug\) \|\|/);
-  assert.match(read("give.html"), /js\/give\.js\?v=20261226a/);
+  assert.match(read("js/give.js"), /forward = isSample \|\|/);
+  assert.match(read("give.html"), /js\/give\.js\?v=20261227a/);
 });
 
 test("the printable sign: new look, the nonprofit's color, and any amount", () => {
@@ -68,11 +68,11 @@ test("the printable sign: new look, the nonprofit's color, and any amount", () =
   assert.match(html, /css\/brand\.css/);
   assert.doesNotMatch(html, /css\/cover\.css/);
   assert.doesNotMatch(html, /border-radius|box-shadow/, "square edges, no shadows");
-  assert.match(html, /js\/sign\.js\?v=20261126a/);
+  assert.match(html, /js\/sign\.js\?v=20261227a/);
   const js = read("js/sign.js");
   assert.match(js, /applyTheme\(document\.body, org\.brandColor\)/);
   assert.match(js, /from "\.\/brand\.js\?v=/, "a version tag, so an old saved brand.js can't break it");
-  assert.match(js, /Any amount, monthly or one time\./);
+  assert.match(js, /Any amount, monthly, yearly or one time\./);
   assert.doesNotMatch(js, /a month\. Every gift/, "no fixed price: checkout takes any amount");
 });
 

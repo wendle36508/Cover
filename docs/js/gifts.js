@@ -11,7 +11,7 @@ import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL, TURNSTILE_SITE_KEY } from "./co
 import {
   amountLabel, demoGifts, giftName, money, monthYear, paymentsFeed, pickToken, readDollars, shortDate, statusInfo, summaryLine, togetherLabel, TOKEN_KEY,
   updatesFeed,
-} from "./gifts-logic.js?v=20261224b";
+} from "./gifts-logic.js?v=20261227a";
 import { itemSlug } from "./sponsor.js";
 
 const $ = (id) => document.getElementById(id);

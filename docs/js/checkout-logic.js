@@ -17,9 +17,11 @@ export function dollars(cents) {
   return `$${value.toLocaleString("en-US", { minimumFractionDigits: Number.isInteger(value) ? 0 : 2, maximumFractionDigits: 2 })}`;
 }
 
+const THOUSANDS = /,(?=\d{3}(?:\D|$))/g; // the comma in "1,000", but not in "25,50" (which some people type for 25.50)
+
 /** What the donor typed, as cents: { cents } or { error } with a plain message. */
 export function readAmount(text, key = "month") {
-  const clean = String(text ?? "").trim().replace(/^\$/, "").replace(/,/g, "");
+  const clean = String(text ?? "").trim().replace(/^\$/, "").replace(THOUSANDS, "");
   if (!/^\d{1,6}(\.\d{1,2})?$/.test(clean)) return { error: "Type an amount, like 25." };
   const cents = Math.round(Number(clean) * 100);
   const f = frequency(key);

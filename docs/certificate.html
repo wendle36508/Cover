@@ -7,7 +7,7 @@
 <title>Your certificate | Cover</title>
 <link rel="icon" href="brand/icon-32.png" type="image/png" sizes="32x32"><link rel="apple-touch-icon" href="brand/icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,600&family=Fraunces:ital,opsz,wght,SOFT@1,144,460,100&family=Space+Grotesk:wght@700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,600&family=Fraunces:ital,opsz,wght,SOFT@1,144,460,100&family=Space+Grotesk:wght@700&display=swap" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="css/brand.css?v=20261226a">
 <style>
   /* A sponsor's photo certificate: one landscape letter page, in Cover's look (like the certificate in
@@ -60,7 +60,15 @@
 <div class="phone-menu" id="phone-menu"><a href="index.html#nonprofits">Find someone to sponsor</a><a href="index.html#how">How it works</a><a href="gifts.html">My sponsorships</a><a class="btn btn-moss" href="gifts.html">Sign in</a><a class="bridge" href="nonprofits.html">For nonprofits</a></div>
 <div class="tools" id="tools" hidden><p>Tip: to save it, pick "Save as PDF" when the print window opens.</p><button class="btn btn-primary" type="button" id="print">Print or save</button></div>
 <main id="certificate"><p class="problem" role="status">Loading…</p></main>
-<script type="module" src="js/certificate.js"></script>
+<script>
+  // If the page's code can't load or run, say so instead of staying on "Loading…".
+  function coverStuck() {
+    var box = document.getElementById("certificate");
+    if (/^\s*Loading/.test(box.textContent)) box.innerHTML = '<p class="problem" role="status">This page didn\'t load. Check your connection and try again. If it still won\'t open, use a newer phone or a computer.</p>';
+  }
+  setTimeout(coverStuck, 20000);
+</script>
+<script type="module" src="js/certificate.js" onerror="coverStuck()"></script>
 <script type="module" src="js/menu.js"></script>
 </body>
 </html>

@@ -6,11 +6,11 @@
 // Until the new checkout (phase 3), the Sponsor buttons open the current checkout on give.html.
 
 import { applyBrand, applyTheme, safeImageUrl } from "./brand.js?v=20261125b";
-import { backWasForCheckout, openCheckout, setUpCheckout, showReturnThanks } from "./checkout.js?v=20261226a";
-import { loadLiveOrg } from "./live.js?v=20261226a";
+import { backWasForCheckout, openCheckout, setUpCheckout, showReturnThanks } from "./checkout.js?v=20261227a";
+import { loadLiveOrg } from "./live.js?v=20261227a";
 import { NO_PHOTO } from "./no-photo.js?v=20261226a";
 import { shareLink } from "./share.js";
-import { browseList, factChips, filterOptions, heroWords, profileHeading, profileLabels, readView, sampleOrg, shortIntro, SORTS, viewLink } from "./sponsor-page-logic.js?v=20261126a";
+import { browseList, factChips, filterOptions, heroWords, profileHeading, profileLabels, readView, sampleOrg, shortIntro, SORTS, viewLink } from "./sponsor-page-logic.js?v=20261227a";
 import { ORGS } from "./orgs.js";
 import { midSentence, storyParagraphs } from "./sponsor.js";
 import { faqList, pageSettings, receiveList } from "./templates.js";
@@ -184,7 +184,7 @@ function drawHome() {
   const intro = [own?.rest, shortIntro(org.ownLead)].filter(Boolean).join(" ");
   if (intro) words.append(el("p", "sp-intro", intro));
   const price = el("p", "sp-price");
-  price.append(el("b", "", "Any amount"), ", monthly or one time.");
+  price.append(el("b", "", "Any amount"), ", monthly, yearly or one time.");
   const cta = link("btn btn-cream btn-lg", `Choose a ${settings.one} to sponsor`, viewLink(org.slug, "browse"));
   cta.append(tinted("arrow", "brand/drawings/arrow-moss.png"));
   words.append(price, cta);
@@ -221,7 +221,7 @@ function drawHome() {
   const steps = el("div", "sp-steps");
   const stepText = [
     [`Pick a ${settings.one}`, `Browse our ${settings.follow.toLowerCase()} and choose one to follow.`],
-    ["Choose your gift", `Any amount, monthly or one time, straight to ${org.name}. Cancel anytime.`],
+    ["Choose your gift", `Any amount, monthly, yearly or one time, straight to ${org.name}. Cancel anytime.`],
     ["Get the updates", "Photos and news through the year."],
   ];
   steps.append(...stepText.map(([h, p], i) => {
@@ -400,7 +400,7 @@ function gallery(item) {
 function buyBox(item) {
   const box = el("div", "sp-buy");
   const p = el("p", "p");
-  p.append(el("b", "", "Any amount"), ", monthly or one time");
+  p.append(el("b", "", "Any amount"), ", monthly, yearly or one time");
   box.append(p, sponsorButton(item, "btn btn-primary btn-lg btn-block"));
   box.append(el("small", "", `Cancel anytime. Every gift helps everyone at ${org.name}.`));
   return box;

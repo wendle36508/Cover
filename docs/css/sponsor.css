@@ -131,7 +131,8 @@
 .sp-buy small { display: block; text-align: center; color: var(--ink-soft); margin-top: 8px; }
 .sp-share { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 16px; padding: 16px; background: var(--sage); }
 .sp-share b { margin-right: auto; color: var(--deep); }
-.sp-share button { font: inherit; font-size: 14px; font-weight: 600; border: 1px solid var(--deep); background: transparent; color: var(--deep); padding: 8px 16px; cursor: pointer; max-width: 100%; overflow-wrap: anywhere; }
+.sp-share button { font: inherit; font-size: 14px; font-weight: 600; border: 1px solid var(--deep); background: transparent; color: var(--deep); padding: 8px 16px; cursor: pointer; max-width: 100%; overflow-wrap: break-word; }
+@media (max-width: 300px) { .dialog-head img { display: none; } .co-amount em { display: none; } } /* very large text: the words need the room */
 .sp-block { margin-top: 64px; max-width: 760px; }
 .sp-block.wide { max-width: none; }
 .sp-block h2 { font-size: 32px; }
@@ -155,12 +156,16 @@
 
 /* ---------- The checkout pop-up (look only; checkout.js is unchanged) ---------- */
 .sponsor-dialog { margin: auto; border: 1px solid var(--line); padding: 0; width: min(520px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow-y: auto; background: var(--cream); color: var(--ink); }
+dialog:not([open]) { display: none; } /* for phones that don't know what a dialog is (js/old-dialog.js) */
+.old-dialog[open] { display: block; position: fixed; z-index: 50; top: 16px; left: 50%; transform: translateX(-50%); box-shadow: 0 0 0 100vmax rgba(47, 58, 36, .72); }
 .sponsor-dialog::backdrop { background: rgba(47, 58, 36, .72); background: color-mix(in srgb, var(--deep, #2F3A24) 72%, transparent); }
 .dialog-head { display: flex; gap: 16px; align-items: center; padding: 24px; border-bottom: 1px solid var(--line); background: var(--paper); }
 .dialog-head img { width: 64px; height: 64px; object-fit: cover; flex: none; }
 .dialog-head h2 { font-size: 24px; line-height: 1.15; }
 .dialog-head p { color: var(--ink-soft); font-size: 14px; margin-top: 4px; }
-.dialog-close { margin-left: auto; align-self: flex-start; width: 40px; height: 40px; border: 1px solid var(--line); background: transparent; font-size: 22px; line-height: 1; cursor: pointer; color: var(--ink); flex: none; }
+.dialog-head > div { min-width: 0; overflow-wrap: break-word; }
+@media (max-width: 300px) { .dialog-head img { display: none; } .co-amount em { display: none; } } /* very large text: the words need the room */
+.dialog-close { flex: none; margin-left: auto; align-self: flex-start; width: 40px; height: 40px; border: 1px solid var(--line); background: transparent; font-size: 22px; line-height: 1; cursor: pointer; color: var(--ink); flex: none; }
 .dialog-body { padding: 24px 24px 32px; }
 .flow-step[hidden] { display: none; }
 .co-label { display: block; font-weight: 600; font-size: 14px; margin: 24px 0 8px; }

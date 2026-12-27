@@ -12,10 +12,10 @@
 <meta property="og:image" content="https://covergiving.com/brand/icon-180.png">
 <link rel="icon" href="brand/icon-32.png" type="image/png" sizes="32x32"><link rel="apple-touch-icon" href="brand/icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,600&family=Fraunces:ital,opsz,wght,SOFT@1,144,460,100&family=Space+Grotesk:wght@700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,600&family=Fraunces:ital,opsz,wght,SOFT@1,144,460,100&family=Space+Grotesk:wght@700&display=swap" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="css/brand.css?v=20261226a">
-<link rel="stylesheet" href="css/sponsor.css?v=20261226a">
-<script src="https://js.stripe.com/endive/stripe.js"></script>
+<link rel="stylesheet" href="css/sponsor.css?v=20261227a">
+<script async src="https://js.stripe.com/endive/stripe.js" onerror="this.remove()"></script>
 <style>html { background: #F4EFE6; } body.sp-wait { visibility: hidden; }</style>
 <script>
   // No flash of Cover's colors (Nov 27, 2026): the nonprofit's colors from the last visit go on before
@@ -101,7 +101,21 @@
     </div>
   </div>
 </dialog>
-<script type="module" src="js/sponsor-page.js?v=20261226a"></script>
+<script>
+  // If the page's code can't load or can't run (a dropped connection, a very old phone), say so instead of
+  // staying blank or on "Loading…". If it gets there after all, the real page replaces this message.
+  function coverStuck() {
+    document.body.classList.remove("sp-wait");
+    var main = document.getElementById("main");
+    if (!main.querySelector(".sp-loading")) return;
+    main.innerHTML = '<p class="sp-problem">This page didn\'t load. Check your connection and try again. If it still won\'t open, use a newer phone or a computer.</p><button class="btn btn-primary" type="button" style="display:block;margin:-72px auto 96px" onclick="location.reload()">Try again</button>';
+  }
+  function coverStuckSoon() { setTimeout(coverStuck, 3000); }
+  window.addEventListener("error", coverStuckSoon);
+  window.addEventListener("unhandledrejection", coverStuckSoon);
+  setTimeout(coverStuck, 20000);
+</script>
+<script type="module" src="js/sponsor-page.js?v=20261227a" onerror="coverStuck()"></script>
 <script>setTimeout(function () { document.body.classList.remove("sp-wait"); }, 8000); // shows the page even if something fails (slow connections get time to load first)</script>
 </body>
 </html>

@@ -8,8 +8,8 @@
 import { applyBrand, pageLinks, safeImageUrl } from "./brand.js";
 import { STRIPE_PUBLISHABLE_KEY } from "./config.js";
 import { coveredTotalCents, formatCents } from "./fees.js";
-import { loadLiveOrg, startSponsorship, usesNewPage } from "./live.js?v=20261226a";
-import { newPageLink } from "./sponsor-page-logic.js";
+import { loadLiveOrg, startSponsorship, usesNewPage } from "./live.js?v=20261227a";
+import { newPageLink } from "./sponsor-page-logic.js?v=20261227a";
 import { TURNSTILE_SITE_KEY } from "./config.js";
 import { ORGS, SHARED_FAQ } from "./orgs.js";
 import {
@@ -17,6 +17,7 @@ import {
   storyParagraphs, thankYou, timeAgo, validateSponsor, withNewSponsor,
 } from "./sponsor.js";
 import { clearSponsors, saveSponsor, sponsorsFor } from "./store.js";
+import { loadStripe } from "./stripe-script.js?v=20261227a";
 
 const CHECK_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="5,12.5 10,17 19,7" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round"/></svg>';
 const params = new URLSearchParams(location.search);
@@ -475,7 +476,7 @@ async function showCardForm(values) {
   $("pay-status").classList.remove("error");
   $("pay-status").hidden = false;
   showStep("step-pay");
-  if (!STRIPE_PUBLISHABLE_KEY || typeof globalThis.Stripe !== "function") {
+  if (!STRIPE_PUBLISHABLE_KEY || !(await loadStripe())) {
     showPayError("Payments aren't switched on yet. Please check back soon.");
     return;
   }
@@ -525,7 +526,7 @@ function showThankYou(record) {
   $("thanks-title").textContent = note.title;
   // The nonprofit's own thank-you message, if they wrote one.
   $("thanks-body").textContent = org.thanks ? String(org.thanks) : note.body;
-  $("thanks-sig").textContent = `— ${note.signedBy}`;
+  $("thanks-sig").textContent = note.signedBy;
   $("done-fine").textContent = org.live
     ? `${org.name} will email your receipt to ${record.email}. You can change or cancel anytime at covergiving.com/gifts.html.`
     : `Demo only: no money moved. Updates would go to ${record.email}.`;
@@ -624,7 +625,7 @@ function showReturnThanks() {
   $("dialog-sub").textContent = org.name;
   $("thanks-title").textContent = "Your sponsorship is on its way.";
   $("thanks-body").textContent = `We're confirming your gift with ${org.name}. Your receipt will arrive by email.`;
-  $("thanks-sig").textContent = `— ${org.name}`;
+  $("thanks-sig").textContent = org.name;
   $("done-fine").textContent = "";
   $("stamp").innerHTML = CHECK_SVG;
   showStep("step-done");
@@ -639,12 +640,13 @@ function reveal() {
 }
 
 async function start() {
+  const isSample = Object.keys(ORGS).includes(requestedSlug);
   // This nonprofit uses the new sponsor page: send the visitor there (same nonprofit, same dog) before
   // anything of this page shows. Not after a checkout on this page (session_id), so the thank-you shows here.
   if (!params.has("session_id")) {
     // The made-up samples always use the new page (Nov 26, 2026); real nonprofits once Cover switches them.
     // If Cover can't be reached, the new page is the one that can say so and offer "Try again".
-    const forward = Object.hasOwn(ORGS, requestedSlug) || await usesNewPage(requestedSlug).catch(() => true);
+    const forward = isSample || await usesNewPage(requestedSlug).catch(() => true);
     if (forward) {
       location.replace(newPageLink(location.search));
       return;
@@ -652,7 +654,7 @@ async function start() {
   }
   const live = await loadLiveOrg(requestedSlug).catch((error) => console.warn("Couldn't load the live page.", error));
   // A mistyped link or an outage never shows a made-up nonprofit: the new page says what's wrong.
-  if (!Object.hasOwn(ORGS, requestedSlug) && !live) {
+  if (!isSample && !live) {
     location.replace(newPageLink(location.search));
     return;
   }

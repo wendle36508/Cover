@@ -3,7 +3,7 @@
 // QR code and the short share link. Works for pages that aren't live yet when the owner is signed in.
 
 import { applyTheme, safeImageUrl } from "./brand.js?v=20261125b";
-import { loadLiveOrg } from "./live.js";
+import { loadLiveOrg } from "./live.js?v=20261227a";
 import { drawQr, shareLink } from "./share.js";
 import { findItemBySlug, midSentence } from "./sponsor.js";
 
@@ -75,7 +75,7 @@ async function start() {
   words.append(
     el("b", "", "Scan with your phone camera"),
     el("span", "link", link.replace(/^https:\/\//, "")),
-    el("p", "", `Any amount, monthly or one time. Every gift goes into one fund for ${midSentence(org.everyone)}.`),
+    el("p", "", `Any amount, monthly, yearly or one time. Every gift goes into one fund for ${midSentence(org.everyone)}.`),
   );
   scan.append(canvas, words);
   sheet.append(scan);

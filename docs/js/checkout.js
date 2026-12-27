@@ -4,19 +4,20 @@
 // Then the same robot check and Stripe card form as today's checkout, on the nonprofit's own account.
 // The server checks everything again (create-sponsorship).
 
-import { buttonText, dollars, frequency, frequencyNote, FREQUENCIES, GIFTS_READY, latestGiftDay, readAmount, todayIso } from "./checkout-logic.js?v=20261224b";
+import { buttonText, dollars, frequency, frequencyNote, FREQUENCIES, GIFTS_READY, latestGiftDay, readAmount, todayIso } from "./checkout-logic.js?v=20261227a";
 import { STRIPE_PUBLISHABLE_KEY, TURNSTILE_SITE_KEY } from "./config.js";
 import { coveredTotalCents, formatCents } from "./fees.js";
-import { startSponsorship } from "./live.js?v=20261226a";
+import { startSponsorship } from "./live.js?v=20261227a";
 import { NO_PHOTO } from "./no-photo.js?v=20261226a";
+import { supportDialog } from "./old-dialog.js?v=20261227a";
 import { midSentence, validateSponsor } from "./sponsor.js";
+import { loadStripe } from "./stripe-script.js?v=20261227a";
 
 const $ = (id) => document.getElementById(id);
 const state = { org: null, item: null, interval: "month", forGift: false, checkout: null };
 
 // ---------- robot check (same as today's checkout) ----------
 
-const STRIPE_SCRIPT = "https://js.stripe.com/endive/stripe.js"; // the same one sponsor.html loads
 const TURNSTILE_SCRIPT = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
 let turnstileWidget = null;
 let turnstileToken = "";
@@ -233,18 +234,6 @@ function removeCardForm() {
   $("co-pay-mount").replaceChildren();
 }
 
-/** Stripe's script loads with the page. If that failed (a weak connection), try once more. */
-function loadStripe() {
-  if (typeof globalThis.Stripe === "function") return Promise.resolve();
-  return new Promise((done) => {
-    const script = document.createElement("script");
-    script.src = STRIPE_SCRIPT;
-    script.onload = script.onerror = done;
-    document.head.append(script);
-    setTimeout(done, 15000);
-  });
-}
-
 function payError(message) {
   $("co-pay-status").textContent = message;
   $("co-pay-status").classList.add("error");
@@ -321,7 +310,7 @@ function showThanks(values) {
   $("co-thanks-body").textContent = state.org.thanks
     ? String(state.org.thanks)
     : `Your gift helps ${state.item.name} and ${midSentence(state.org.everyone)}.`;
-  $("co-thanks-sig").textContent = `— ${state.org.name}`;
+  $("co-thanks-sig").textContent = state.org.name;
   const charged = values.chargedCents ?? values.amountCents;
   $("co-done-fine").textContent = state.interval === "once"
     ? `${state.org.name} will email your receipt for ${dollars(charged)} to ${values.email}.`
@@ -337,7 +326,7 @@ export function showReturnThanks(org) {
   $("co-photo").src = org.items[0]?.photo || NO_PHOTO;
   $("co-thanks-title").textContent = "Your gift is on its way.";
   $("co-thanks-body").textContent = `We're confirming it with ${org.name}. Your receipt will arrive by email.`;
-  $("co-thanks-sig").textContent = `— ${org.name}`;
+  $("co-thanks-sig").textContent = org.name;
   $("co-done-fine").textContent = "";
   $("checkout").showModal();
 }
@@ -360,6 +349,7 @@ export function backWasForCheckout() {
 // ---------- wiring ----------
 
 export function setUpCheckout() {
+  supportDialog($("checkout"));
   $("co-form").addEventListener("submit", submit);
   $("co-amount").addEventListener("input", () => {
     $("co-amount-error").textContent = "";

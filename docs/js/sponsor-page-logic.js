@@ -150,7 +150,7 @@ export function profileLabels(item, settings) {
  * Returns null for anything that isn't a sample.
  */
 export function sampleOrg(slug, orgs) {
-  const sample = Object.hasOwn(orgs ?? {}, slug) ? orgs[slug] : null;
+  const sample = Object.keys(orgs ?? {}).includes(slug) ? orgs[slug] : null;
   if (!sample) return null;
   const photo = (name) => (name ? (name.includes("/") ? name : `photos/${name}.jpg`) : "");
   return {

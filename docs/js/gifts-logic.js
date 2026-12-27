@@ -118,7 +118,7 @@ export function paymentsFeed(gifts, max = 24) {
 
 /** Dollars typed in the amount box, checked the same way Cover's server checks them. Returns cents or an error. */
 export function readDollars(value) {
-  const text = String(value ?? "").trim().replace(/^\$/, "").replace(/,/g, ""); // "1,000" is fine
+  const text = String(value ?? "").trim().replace(/^\$/, "").replace(/,(?=\d{3}(?:\D|$))/g, ""); // "1,000" is fine, "25,50" isn't $2,550
   if (!/^\d{1,6}(\.\d{1,2})?$/.test(text)) return { error: "Type an amount in dollars, like 25." };
   const cents = Math.round(Number(text) * 100);
   if (cents < 500) return { error: "The smallest monthly gift is $5." };

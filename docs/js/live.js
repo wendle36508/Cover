@@ -6,6 +6,7 @@ import { safeImageUrl } from "./brand.js";
 import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from "./config.js";
 
 const HEADERS = { apikey: SUPABASE_PUBLISHABLE_KEY, Authorization: `Bearer ${SUPABASE_PUBLISHABLE_KEY}` };
+const LONGEST_READ_MS = 15000;
 const SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
 /** Page text a nonprofit can leave out; the page falls back to these. */
@@ -61,10 +62,17 @@ function signedInHeaders() {
 /** Read from the database, as the signed-in person if there is one; a refused sign-in falls back to visitor. */
 async function read(url, init, what) {
   const asUser = signedInHeaders();
-  let response = await fetch(url, { ...init, headers: { ...(asUser ?? HEADERS), ...init.headers } });
-  if (asUser && response.status === 401) response = await fetch(url, { ...init, headers: { ...HEADERS, ...init.headers } });
-  if (!response.ok) throw new Error(`Couldn't load ${what} (${response.status}).`);
-  return response.json();
+  const stop = new AbortController(); // gives up on a connection that never answers, so the page can say so
+  const timer = setTimeout(() => stop.abort(), LONGEST_READ_MS);
+  try {
+    const ask = (headers) => fetch(url, { ...init, signal: stop.signal, headers: { ...headers, ...init.headers } });
+    let response = await ask(asUser ?? HEADERS);
+    if (asUser && response.status === 401) response = await ask(HEADERS);
+    if (!response.ok) throw new Error(`Couldn't load ${what} (${response.status}).`);
+    return await response.json();
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 function get(path) {
