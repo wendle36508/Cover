@@ -15,5 +15,5 @@ export const STRIPE_PUBLISHABLE_KEY = "pk_live_51UbSDHRvu4bccotRTb9scZjiBnowDMpJ
 
 // PostHog (site analytics, US cloud). The project key is public by design (starts with phc_).
 // Empty = analytics off everywhere. Privacy rules: js/page-steps-rules.js.
-export const POSTHOG_KEY = ""; // off until the $0 billing limit and "Discard IP data" are set in PostHog (Dec 27, 2026)
+export const POSTHOG_KEY = "phc_CTkBEL29z4NuTUYSYVbDWQqpjbznXZ3rLVaWnmonhfp3"; // US cloud (checked Nov 25, 2026)
 export const POSTHOG_HOST = "https://us.i.posthog.com";

@@ -113,6 +113,7 @@ test("replays hide every input, keep no server traffic, and hide all words on pr
     assert.equal(options.session_recording.recordHeaders, false);
     assert.equal(options.session_recording.streamNetworkBody, false);
     assert.equal(options.capture_performance, false);
+    assert.equal(options.enable_recording_console_log, false);
   }
   assert.equal(priv.disable_session_recording, true, "pages with someone's own details are never recorded");
   assert.equal(pub.disable_session_recording, false);

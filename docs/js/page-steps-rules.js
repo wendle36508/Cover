@@ -114,6 +114,7 @@ export function posthogOptions(kind, host) {
     respect_dnt: true,
     before_send: scrubEvent,
     disable_session_recording: kind !== "public",
+    enable_recording_console_log: false, // the browser's own error log stays out of replays
     session_recording: {
       maskAllInputs: true,
       maskInputOptions: { password: true, email: true, text: true, tel: true, number: true, search: true, textarea: true, select: true },

@@ -6,7 +6,7 @@
 // pages import this one, so a blocked file would stop the whole page (Dec 27, 2026). With PostHog itself blocked, nothing breaks.
 // Nothing personal goes in an event: Cover's own ids (nonprofit, dog) and page names only.
 
-import { POSTHOG_HOST, POSTHOG_KEY } from "./config.js?v=20261228a";
+import { POSTHOG_HOST, POSTHOG_KEY } from "./config.js?v=20261228b";
 import { analyticsAllowed, hasSecretCode, pageKind, posthogOptions } from "./page-steps-rules.js";
 
 let on = false;
