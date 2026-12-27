@@ -5,6 +5,7 @@
 // Sign-up checks mirror docs/js/sponsor.js (the browser checks them first for speed; the server
 // checks again because anyone can send requests straight to the server).
 
+import { cleanAnalyticsId } from "./analytics.js";
 import { formatCents, oneTimeFeeCents } from "./fees.js";
 
 export const LIMITS = { firstName: 40, email: 254, businessName: 80 };
@@ -61,6 +62,7 @@ export function readSignup(body) {
     returnTo: body.returnTo === "sponsor" ? "sponsor" : "give",
     // The card form this same visitor just left (they pressed Back): settled first, so nobody pays twice.
     earlierSession: typeof body.earlierSession === "string" && /^cs_\w{5,200}$/.test(body.earlierSession) ? body.earlierSession : null,
+    analyticsId: cleanAnalyticsId(body.analyticsId), // the visitor's anonymous analytics id, or null
   };
 }
 

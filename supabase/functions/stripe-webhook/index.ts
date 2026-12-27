@@ -7,6 +7,7 @@
 // as handled once processed_at is set (Nov 28, 2026), so if this function stops halfway, Stripe's retry
 // does the work instead of being skipped as a repeat.
 
+import { paidEvent, sendEvents } from "../_shared/analytics.js";
 import Stripe from "npm:stripe@23";
 import { adminDatabase, json, requireSetting, stripeClient } from "../_shared/clients.ts";
 import { accountHealth } from "../_shared/connect.js";
@@ -95,8 +96,17 @@ async function asOfNow(event: Stripe.Event, change: Change): Promise<Change> {
   return withCurrentStatus(change, subscription.status) as Change;
 }
 
+/** What the "paid" analytics event needs: Cover's own ids and the amount, never a name or email. */
+type PaidRow = { id: string; nonprofit_id: string; item_id: string | null; interval: string; amount_cents: number | null; analytics_id: string | null };
+
+/** Did this change turn a checkout into a paid gift? (The last step of the sponsor funnel.) */
+function isFirstPayment(event: Stripe.Event, change: Change) {
+  return ["checkout.session.completed", "checkout.session.async_payment_succeeded"].includes(event.type)
+    && ["active", "gave_once"].includes(String((change.set as Record<string, unknown>).status));
+}
+
 /** Apply one sponsor change, with its guards (only if pending / in a status / in one of some statuses / not canceled). */
-async function applyChange(db: Db, change: Change) {
+async function applyChange(db: Db, change: Change): Promise<PaidRow[]> {
   let query = db.from("sponsors").update(change.set);
   if (change.by === "session") query = query.eq("stripe_checkout_session_id", change.id);
   else if (change.by === "sponsor") query = query.eq("id", change.id);
@@ -105,8 +115,9 @@ async function applyChange(db: Db, change: Change) {
   if (change.onlyIfStatus) query = query.eq("status", change.onlyIfStatus);
   if (change.onlyIfStatusIn) query = query.in("status", change.onlyIfStatusIn);
   if (change.notIfCanceled) query = query.neq("status", "canceled");
-  const { error } = await query;
+  const { data, error } = await query.select("id, nonprofit_id, item_id, interval, amount_cents, analytics_id");
   if (error) throw error;
+  return data ?? [];
 }
 
 Deno.serve(async (request) => {
@@ -153,8 +164,16 @@ Deno.serve(async (request) => {
 
   try {
     if (event.type === "account.updated") await accountUpdated(db, event);
-    for (const change of changes) await applyChange(db, await asOfNow(event, change));
+    const justPaid: PaidRow[] = [];
+    for (const change of changes) {
+      const updated = await applyChange(db, await asOfNow(event, change));
+      if (isFirstPayment(event, change)) justPaid.push(...updated);
+    }
     await checkPaidSessionIsKnown(db, event);
+    if (justPaid.length) {
+      const key = Deno.env.get("POSTHOG_PROJECT_KEY") ?? "";
+      await sendEvents(justPaid.map((sponsor) => paidEvent(key, sponsor))); // never throws, so it can't fail a payment
+    }
   } catch (failure) {
     console.error("Couldn't handle webhook event", event.id, event.type, failure);
     return json({ error: "Try again." }, 500); // processed_at stays empty, so Stripe's retry is handled

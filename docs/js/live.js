@@ -2,6 +2,7 @@
 // Only reads what the database's safety rules allow visitors to read (live pages, counts,
 // display names). If the page isn't in the database, give.js falls back to the demo pages.
 
+import { analyticsId } from "./page-steps.js";
 import { safeImageUrl } from "./brand.js";
 import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from "./config.js";
 
@@ -178,7 +179,7 @@ export async function startSponsorship(signup) {
     response = await fetch(`${SUPABASE_URL}/functions/v1/create-sponsorship`, {
       method: "POST",
       headers: { ...HEADERS, "Content-Type": "application/json" },
-      body: JSON.stringify(signup),
+      body: JSON.stringify({ ...signup, analyticsId: analyticsId() }),
     });
   } catch {
     throw new Error("We couldn't reach the payment server. Check your connection and try again.");

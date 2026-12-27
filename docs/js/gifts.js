@@ -6,6 +6,7 @@
 //   * gifts.html?demo=1 shows sample gifts; nothing real is read or changed.
 // Everything shown is set with textContent, never as HTML.
 
+import { track } from "./page-steps.js";
 import { applyBrand, safeImageUrl } from "./brand.js";
 import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL, TURNSTILE_SITE_KEY } from "./config.js";
 import {
@@ -153,6 +154,7 @@ async function waitForPhone(wait, secret, status) {
       try {
         data = await call("overview");
         drawGifts();
+        track("my_sponsorships_viewed", { gifts: data.gifts.length, how: "phone" }); // signed in from the phone's yes
       } catch (failure) {
         status.textContent = `You're signed in, but the page didn't load: ${failure.message} Refresh to see your sponsorships.`;
       }
@@ -708,6 +710,7 @@ async function start() {
   try {
     data = await call("overview");
     drawGifts();
+    if (!demo) track("my_sponsorships_viewed", { gifts: data.gifts.length });
     if (waitFromLink && picked.fromLink && !demo) offerOtherComputer(waitFromLink);
     if (newCardFor && !demo) await finishCard(newCardFor);
   } catch (failure) {

@@ -161,7 +161,7 @@ dialog:not([open]) { display: none; } /* for phones that don't know what a dialo
 .sponsor-dialog::backdrop { background: rgba(47, 58, 36, .72); background: color-mix(in srgb, var(--deep, #2F3A24) 72%, transparent); }
 .dialog-head { display: flex; gap: 16px; align-items: center; padding: 24px; border-bottom: 1px solid var(--line); background: var(--paper); }
 .dialog-head img { width: 64px; height: 64px; object-fit: cover; flex: none; }
-.dialog-head h2 { font-size: 24px; line-height: 1.15; }
+.dialog-head h2 { font-size: 24px; line-height: 1.15; outline: none; }
 .dialog-head p { color: var(--ink-soft); font-size: 14px; margin-top: 4px; }
 .dialog-head > div { min-width: 0; overflow-wrap: break-word; }
 @media (max-width: 300px) { .dialog-head img { display: none; } .co-amount em { display: none; } } /* very large text: the words need the room */
@@ -181,6 +181,11 @@ dialog:not([open]) { display: none; } /* for phones that don't know what a dialo
 #co-freq button[data-key="month"]::after { content: "Most helpful"; font-size: 13px; font-weight: 600; padding: 4px 8px; background: var(--sage); color: var(--deep); }
 #co-freq button:not([data-key="month"]) { font-size: 14px; padding: 8px; background: transparent; color: var(--ink-soft); }
 #co-freq button:not([data-key="month"])[aria-pressed="true"] { background: var(--deep); color: var(--cream); }
+/* Monthly amounts to tap; "Other amount" opens the typed box under them (Dec 27, 2026). */
+#co-suggested[hidden], .co-amount[hidden] { display: none; }
+#co-suggested button { font-size: 18px; }
+#co-suggested button[data-amount="other"] { grid-column: 1 / -1; font-size: 16px; }
+#co-suggested + .co-amount { margin-top: 8px; }
 .co-amount { display: flex; align-items: baseline; gap: 8px; border: 1px solid var(--line); background: var(--paper); padding: 8px 16px; }
 .co-amount:focus-within { outline: 2px solid var(--moss); outline-offset: 0; border-color: var(--moss); }
 .co-amount span { font-family: "Space Grotesk", sans-serif; font-size: 28px; font-weight: 700; color: var(--ink-soft); }

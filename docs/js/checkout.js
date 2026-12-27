@@ -1,20 +1,23 @@
 // checkout.js - the new checkout pop-up on the new sponsor pages (phase 3, Nov 23, 2026).
-// Any amount from $5; Monthly (picked first), Yearly or One time; for me or (from phase 4) as a gift;
+// $10, $25, $50 or any amount from $5 a month; any amount for Yearly or One time; for me or (from phase 4) as a gift;
 // Cover's 3% fee line and "cover it" box only when the fee is switched on for this nonprofit.
 // Then the same robot check and Stripe card form as today's checkout, on the nonprofit's own account.
 // The server checks everything again (create-sponsorship).
 
-import { buttonText, dollars, frequency, frequencyNote, FREQUENCIES, GIFTS_READY, latestGiftDay, readAmount, todayIso } from "./checkout-logic.js?v=20261227a";
+import { track } from "./page-steps.js";
+import {
+  buttonText, chosenAmount, dollars, frequency, frequencyNote, FREQUENCIES, GIFTS_READY, latestGiftDay, OTHER_AMOUNT, SUGGESTED_MONTHLY_CENTS, todayIso, typesAmount,
+} from "./checkout-logic.js?v=20261228a";
 import { STRIPE_PUBLISHABLE_KEY, TURNSTILE_SITE_KEY } from "./config.js";
 import { coveredTotalCents, formatCents } from "./fees.js";
-import { startSponsorship } from "./live.js?v=20261227a";
+import { startSponsorship } from "./live.js?v=20261228a";
 import { NO_PHOTO } from "./no-photo.js?v=20261226a";
 import { supportDialog } from "./old-dialog.js?v=20261227a";
 import { midSentence, validateSponsor } from "./sponsor.js";
 import { loadStripe } from "./stripe-script.js?v=20261227a";
 
 const $ = (id) => document.getElementById(id);
-const state = { org: null, item: null, interval: "month", forGift: false, checkout: null };
+const state = { org: null, item: null, interval: "month", picked: null, typed: {}, forGift: false, checkout: null };
 
 // ---------- robot check (same as today's checkout) ----------
 
@@ -83,14 +86,19 @@ function step(id) {
   for (const s of ["co-form", "co-pay", "co-done"]) $(s).hidden = s !== id;
 }
 
-/** The amount the donor typed (cents), or null while it's empty or not right yet. */
-function typedCents() {
-  const read = readAmount($("co-amount").value, state.interval);
-  return read.cents ?? null;
+/** The amount the donor tapped or typed: { cents } or { error }. */
+const currentAmount = () => chosenAmount(state.interval, state.picked, $("co-amount").value);
+
+/** Monthly, Yearly and One time each keep their own typed amount, so $25 a month never turns into $25 a year. */
+function switchFrequency(key) {
+  if (key === state.interval) return;
+  state.typed[state.interval] = $("co-amount").value;
+  state.interval = key;
+  $("co-amount").value = state.typed[key] ?? "";
 }
 
 function chargedCents() {
-  const cents = typedCents();
+  const cents = currentAmount().cents ?? null;
   if (cents === null) return null;
   return state.org.feeOn && $("co-cover-fee").checked ? coveredTotalCents(cents) : cents;
 }
@@ -102,7 +110,10 @@ function redraw() {
   $("co-amount-label").textContent = state.interval === "once" ? "How much" : `How much ${f.per}`;
   $("co-per").textContent = f.per;
   $("co-amount-note").textContent = frequencyNote(state.interval, state.item.name);
-  const cents = typedCents();
+  $("co-suggested").hidden = state.interval !== "month";
+  for (const button of $("co-suggested").children) button.setAttribute("aria-pressed", String(button.dataset.amount === String(state.picked)));
+  $("co-amount-box").hidden = !typesAmount(state.interval, state.picked);
+  const { cents } = currentAmount();
   $("co-fee").hidden = !state.org.feeOn;
   if (state.org.feeOn) {
     const extra = cents ? coveredTotalCents(cents) - cents : null;
@@ -123,9 +134,22 @@ function drawChoices() {
     b.dataset.key = f.key;
     b.textContent = f.label;
     b.addEventListener("click", () => {
-      state.interval = f.key;
+      switchFrequency(f.key);
       $("co-amount-error").textContent = "";
       redraw();
+    });
+    return b;
+  }));
+  $("co-suggested").replaceChildren(...[...SUGGESTED_MONTHLY_CENTS, OTHER_AMOUNT].map((amount) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.dataset.amount = amount;
+    b.textContent = amount === OTHER_AMOUNT ? "Other amount" : dollars(amount);
+    b.addEventListener("click", () => {
+      state.picked = amount;
+      $("co-amount-error").textContent = "";
+      redraw();
+      if (amount === OTHER_AMOUNT) $("co-amount").focus();
     });
     return b;
   }));
@@ -143,6 +167,8 @@ export function openCheckout(org, item) {
   state.org = org;
   state.item = item;
   state.interval = "month"; // Monthly is picked first (Tanner)
+  state.picked = null; // no monthly amount is picked for them
+  state.typed = {};
   state.forGift = false;
   removeCardForm();
   $("co-form").reset();
@@ -161,7 +187,8 @@ export function openCheckout(org, item) {
   step("co-form");
   $("checkout").showModal();
   history.pushState({ coverCheckout: true }, ""); // so the phone's Back button closes the pop-up, not the page
-  $("co-amount").focus();
+  $("co-title").focus(); // not an amount: a ring around $10 would look like it's already picked
+  track("sponsor_clicked", { org: org.slug, nonprofit_id: org.id ?? null, dog_id: item.id, page: "sponsor" });
   startTurnstile();
 }
 
@@ -182,7 +209,9 @@ function readForm() {
 function showFirstProblem() {
   const box = [...$("co-form").querySelectorAll(".field-error")].find((e) => e.textContent && e.offsetParent);
   if (!box) return;
-  const field = { "co-amount-error": "co-amount", "co-e-firstName": "co-first", "co-e-email": "co-email", "co-e-businessName": "co-business", "co-e-lastInitial": "co-initial",
+  const amountField = typesAmount(state.interval, state.picked) ? $("co-amount") : $("co-suggested").firstElementChild;
+  if (box.id === "co-amount-error") amountField.focus({ preventScroll: true });
+  const field = { "co-e-firstName": "co-first", "co-e-email": "co-email", "co-e-businessName": "co-business", "co-e-lastInitial": "co-initial",
     "co-e-gift": $("co-gift-name").value.trim() ? "co-gift-email" : "co-gift-name" }[box.id];
   if (field) $(field).focus({ preventScroll: true });
   box.scrollIntoView({ block: "center" });
@@ -192,7 +221,7 @@ async function submit(event) {
   event.preventDefault();
   if ($("co-submit").disabled) return;
   $("co-check-error").textContent = "";
-  const amount = readAmount($("co-amount").value, state.interval);
+  const amount = currentAmount();
   $("co-amount-error").textContent = amount.error ?? "";
   const values = readForm();
   const checked = validateSponsor(values);
@@ -298,6 +327,7 @@ async function pay(values) {
     state.checkout = form;
     $("co-pay-status").hidden = true;
     state.checkout.mount("#co-pay-mount");
+    track("checkout_started", { org: state.org.slug, nonprofit_id: state.org.id ?? null, dog_id: state.item.id, interval: state.interval, gift: Boolean(values.gift) });
   } catch (error) {
     if (run !== payRun) return;
     payError(error instanceof Error ? error.message : "Something went wrong. Please try again.");

@@ -5,12 +5,13 @@
 // Everything a nonprofit typed is shown as plain text (textContent), never as HTML.
 // Until the new checkout (phase 3), the Sponsor buttons open the current checkout on give.html.
 
+import { track } from "./page-steps.js";
 import { applyBrand, applyTheme, safeImageUrl } from "./brand.js?v=20261125b";
-import { backWasForCheckout, openCheckout, setUpCheckout, showReturnThanks } from "./checkout.js?v=20261227a";
-import { loadLiveOrg } from "./live.js?v=20261227a";
+import { backWasForCheckout, openCheckout, setUpCheckout, showReturnThanks } from "./checkout.js?v=20261228a";
+import { loadLiveOrg } from "./live.js?v=20261228a";
 import { NO_PHOTO } from "./no-photo.js?v=20261226a";
-import { shareLink } from "./share.js";
-import { browseList, factChips, filterOptions, heroWords, profileHeading, profileLabels, readView, sampleOrg, shortIntro, SORTS, viewLink } from "./sponsor-page-logic.js?v=20261227a";
+import { shareLink } from "./share.js?v=20261228a";
+import { browseList, factChips, filterOptions, heroWords, profileHeading, profileLabels, readView, sampleOrg, shortIntro, SORTS, viewLink } from "./sponsor-page-logic.js?v=20261228a";
 import { ORGS } from "./orgs.js";
 import { midSentence, storyParagraphs } from "./sponsor.js";
 import { faqList, pageSettings, receiveList } from "./templates.js";
@@ -277,7 +278,7 @@ const WALL_FIRST_SHOW = 24; // names on the card before "See everyone"
 function thankYouWall() {
   const names = org.wall ?? [];
   if (!names.length) return null;
-  const wall = el("section", "thanks-wall sp-wall");
+  const wall = el("section", "thanks-wall sp-wall ph-private"); // names: hidden in replays
   const c = el("div", "container");
   const card = el("div", "note-card");
   const title = el("h2", "sp-h2", "Thank you, ");
@@ -409,7 +410,7 @@ function buyBox(item) {
 function shareBox(item) {
   const box = el("div", "sp-share");
   box.append(el("b", "", `Know someone who'd love ${item.name}?`));
-  const url = shareLink(org.slug, item.name);
+  const url = shareLink(org.slug, item.name, "sponsor_share");
   const copy = el("button", "", "Copy link");
   copy.type = "button";
   copy.addEventListener("click", async () => {
@@ -531,6 +532,7 @@ function render() {
   if (view.page === "profile") drawProfile(view.item);
   else if (view.page === "browse") drawBrowse();
   else drawHome();
+  if (view.page === "profile" && !org.sample) track("dog_viewed", { org: org.slug, nonprofit_id: org.id ?? null, dog_id: view.item.id });
 }
 
 /** A link to another page of this same nonprofit's site, or null. */
@@ -599,6 +601,7 @@ async function start() {
   settings = pageSettings(org);
   setUpCheckout();
   if (org.sample) document.body.insertBefore(sampleBanner(), document.body.firstChild);
+  if (!org.sample) track("nonprofit_viewed", { org: org.slug, nonprofit_id: org.id ?? null, page: readView(location.search, org.items).page });
   render();
   saveTheme();
   reveal();

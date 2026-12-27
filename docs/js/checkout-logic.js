@@ -30,6 +30,19 @@ export function readAmount(text, key = "month") {
   return { cents };
 }
 
+/** The monthly amounts a donor can tap (Tanner, Dec 27, 2026). None is picked for them. */
+export const SUGGESTED_MONTHLY_CENTS = [1000, 2500, 5000];
+export const OTHER_AMOUNT = "other";
+
+/** Is the typed box showing? Always for Yearly and One time; for Monthly once they choose "Other amount". */
+export const typesAmount = (key, picked) => key !== "month" || picked === OTHER_AMOUNT;
+
+/** The amount the donor chose, tapped or typed, as { cents } or { error }. */
+export function chosenAmount(key, picked, typed) {
+  if (typesAmount(key, picked)) return readAmount(typed, key);
+  return SUGGESTED_MONTHLY_CENTS.includes(picked) ? { cents: picked } : { error: "Pick an amount first." };
+}
+
 /** The pay button: "Continue to $18 a month", "Continue to $200 a year", "Continue to give $50". */
 export function buttonText(cents, key = "month") {
   if (!(cents > 0)) return "Continue";

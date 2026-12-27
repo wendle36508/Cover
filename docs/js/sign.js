@@ -3,8 +3,8 @@
 // QR code and the short share link. Works for pages that aren't live yet when the owner is signed in.
 
 import { applyTheme, safeImageUrl } from "./brand.js?v=20261125b";
-import { loadLiveOrg } from "./live.js?v=20261227a";
-import { drawQr, shareLink } from "./share.js";
+import { loadLiveOrg } from "./live.js?v=20261228a";
+import { drawQr, shareLink } from "./share.js?v=20261228a";
 import { findItemBySlug, midSentence } from "./sponsor.js";
 
 const params = new URLSearchParams(location.search);
@@ -68,7 +68,7 @@ async function start() {
     sheet.append(photo);
   }
 
-  const link = shareLink(org.slug, item?.name ?? null);
+  const link = shareLink(org.slug, item?.name ?? null, "qr_sign"); // the printed sign's QR code
   const scan = el("div", "scan");
   const canvas = el("canvas");
   const words = el("div");

@@ -8,9 +8,16 @@ import { itemSlug } from "./sponsor.js";
 export const SHARE_ORIGIN = "https://go.covergiving.com";
 const QR_QUIET_MODULES = 4; // the white border scanners need around a QR code
 
-/** A nonprofit's share link, or one dog's: go.covergiving.com/lucky-pup-rescue(/burt). */
-export function shareLink(orgSlug, itemName = null) {
-  return itemName ? `${SHARE_ORIGIN}/${orgSlug}/${itemSlug(itemName)}` : `${SHARE_ORIGIN}/${orgSlug}`;
+/**
+ * Where a share link was shared, so analytics can show which ones bring sponsors (added Nov 25, 2026).
+ * The tag rides along as ?utm_source=... and the share helper passes it on to the sponsor page.
+ */
+export const SHARE_SOURCES = ["copied_link", "facebook", "phone_share", "qr", "qr_sign", "sponsor_share"];
+
+/** A nonprofit's share link, or one dog's: go.covergiving.com/lucky-pup-rescue(/burt), tagged with where it's shared. */
+export function shareLink(orgSlug, itemName = null, source = null) {
+  const base = itemName ? `${SHARE_ORIGIN}/${orgSlug}/${itemSlug(itemName)}` : `${SHARE_ORIGIN}/${orgSlug}`;
+  return SHARE_SOURCES.includes(source) ? `${base}?utm_source=${source}` : base;
 }
 
 /** The printable sign's address, for the whole page or one dog. */

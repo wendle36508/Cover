@@ -3,7 +3,7 @@
 // preview card page from card.js. If the database can't be reached, it still sends people on to
 // the sponsor page, so a shared link never dead-ends. Deploy: see README.md next to this file.
 
-import { cardFor, cardHtml, destinationUrl, parseSharePath, SITE } from "./card.js";
+import { campaignParams, cardFor, cardHtml, destinationUrl, parseSharePath, SITE } from "./card.js";
 
 async function loadOrg(env, slug) {
   const response = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/share_card`, {
@@ -18,17 +18,19 @@ async function loadOrg(env, slug) {
 export default {
   async fetch(request, env) {
     if (request.method !== "GET" && request.method !== "HEAD") return new Response("Use GET.", { status: 405 });
-    const path = parseSharePath(new URL(request.url).pathname);
+    const requestUrl = new URL(request.url);
+    const path = parseSharePath(requestUrl.pathname);
+    const campaign = campaignParams(requestUrl.search); // utm_source=qr etc., passed on for analytics
     if (!path) return Response.redirect(SITE, 302);
     let org;
     try {
       org = await loadOrg(env, path.org);
     } catch (error) {
       console.error("share: couldn't load", path.org, error instanceof Error ? error.message : error);
-      return Response.redirect(destinationUrl(path.org), 302);
+      return Response.redirect(destinationUrl(path.org, null, campaign), 302);
     }
     if (!org) return Response.redirect(SITE, 302);
-    const card = cardFor(org, path.dog);
+    const card = cardFor(org, path.dog, campaign);
     return new Response(request.method === "HEAD" ? null : cardHtml(card, org.name), {
       headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=300" },
     });

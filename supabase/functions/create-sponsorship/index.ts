@@ -131,6 +131,7 @@ Deno.serve(async (request) => {
         gift_email: signup.gift?.email ?? null,
         gift_message: signup.gift?.message ?? null,
         gift_send_on: signup.gift?.sendOn ?? null,
+        analytics_id: signup.analyticsId, // anonymous, for the "paid" analytics step
         status: "pending",
       })
       .select("id")

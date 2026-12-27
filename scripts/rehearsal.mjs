@@ -179,6 +179,8 @@ socket.onmessage = ({ data }) => {
   else if (message.method === "Runtime.exceptionThrown") pageErrors.push(message.params.exceptionDetails.exception?.description ?? message.params.exceptionDetails.text);
 };
 for (const domain of ["Page", "Runtime", "DOM"]) await cdp(`${domain}.enable`);
+await cdp("Network.enable");
+await cdp("Network.setBlockedURLs", { urls: ["*posthog.com*"] }); // practice visits never reach the real analytics
 await cdp("Fetch.enable", { patterns: [`${API}/*`, "https://js.stripe.com/*", "https://challenges.cloudflare.com/*", "https://billing.stripe.com/*"].map((urlPattern) => ({ urlPattern })) });
 const size = (width, height) => cdp("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 2, mobile: true });
 await size(PHONE.width, PHONE.height);
@@ -236,13 +238,19 @@ async function step(part, name, work) {
   console.log(`${pass ? "PASS" : "FAIL"}  ${part}: ${name}${why ? `\n      ${why.slice(0, 900)}` : ""}`);
 }
 
+/** Choose an amount like a donor: tap it if it's one of the monthly buttons, otherwise type it. */
+async function chooseAmount(often, amount) {
+  if (often === "Monthly") await press(["10", "25", "50"].includes(amount) ? `$${amount}` : "Other amount");
+  if (await js(shown("co-amount"))) await fill("#co-amount", amount);
+}
+
 /** Open a dog's checkout and fill it in the way a donor would. */
 async function startGiving({ dogName = "Burt", often = "Monthly", amount, first, email, wall = false, present = null }) {
   await go(`sponsor.html?org=harbor-paws&dog=${dogName.toLowerCase()}`);
   await press(`Sponsor ${dogName}`);
   await until("the checkout", shown("co-form"));
   await press(often);
-  await fill("#co-amount", amount);
+  await chooseAmount(often, amount);
   if (present) {
     await press("As a gift");
     await fill("#co-gift-name", present.name);
@@ -401,19 +409,38 @@ try {
     await until("the page behind", `!document.getElementById("checkout").open`);
     await press("Sponsor Rosie");
     await until("the checkout", shown("co-form"));
-    for (const [box, words] of [["#co-amount", "20"], ["#co-first", "Tess"], ["#co-email", "tess@example.com"]]) await fill(box, words);
+    await chooseAmount("Monthly", "20");
+    for (const [box, words] of [["#co-first", "Tess"], ["#co-email", "tess@example.com"]]) await fill(box, words);
     await js(`document.getElementById("co-submit").click()`);
     await see("you weren't charged again");
     assert.equal((await one("select count(*)::int as n from public.sponsors where email = 'tess@example.com'")).n, 1);
     await job();
     assert.equal(to("tess@example.com").length, 1);
   });
+  await step("Giving", "switching between Monthly, Yearly and One time never carries an amount over", async () => {
+    const box = () => js(`document.getElementById("co-amount").value`);
+    await startGiving({ dogName: "Rosie", amount: "25", first: "Uma", email: "uma@example.com" });
+    await press("Yearly");
+    assert.equal(await box(), "");
+    await fill("#co-amount", "120");
+    await press("One time");
+    assert.equal(await box(), "");
+    await press("Monthly");
+    await see("Continue to $25 a month");
+    await press("Yearly");
+    await see("Continue to $120 a year");
+    await toCardForm();
+    await js(`document.getElementById("card-ok").click()`);
+    await see("Thank you, Uma!");
+    const row = await one("select interval, amount_cents from public.sponsors where email = 'uma@example.com'");
+    assert.deepEqual([row.interval, row.amount_cents], ["year", 12000]);
+  });
   await step("Giving", "leaving it before paying closes the old form, and giving twice on purpose still works", async () => {
     await startGiving({ dogName: "Rosie", amount: "10", first: "Tom", email: "tom@example.com" });
     await toCardForm();
     const left = [...stripe.sessions.keys()].at(-1);
     await press("Go back");
-    await fill("#co-amount", "15");
+    await chooseAmount("Monthly", "15");
     await toCardForm();
     assert.deepEqual([stripe.sessions.get(left).status, stripe.sessions.size > 1], ["expired", true]);
     await js(`document.getElementById("card-ok").click()`);

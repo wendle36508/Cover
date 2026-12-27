@@ -25,6 +25,8 @@ export function newPageLink(search) {
   const params = new URLSearchParams(search ?? "");
   const next = new URLSearchParams({ org: (params.get("org") ?? "").toLowerCase() });
   if (params.get("dog")) next.set("dog", params.get("dog"));
+  // Where the visitor came from (utm_source etc.) rides along, so analytics still knows.
+  for (const [key, value] of params) if (/^utm_[a-z]+$/.test(key) && value.length <= 80) next.set(key, value);
   return `sponsor.html?${next}`;
 }
 

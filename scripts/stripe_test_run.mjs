@@ -146,6 +146,8 @@ socket.onmessage = ({ data }) => {
   } else if (message.method === "Fetch.requestPaused") answerPage(message.params).catch(() => {});
 };
 for (const domain of ["Page", "Runtime", "DOM"]) await cdp(`${domain}.enable`);
+await cdp("Network.enable");
+await cdp("Network.setBlockedURLs", { urls: ["*posthog.com*"] }); // practice visits never reach the real analytics
 await cdp("Fetch.enable", { patterns: [`${API}/*`, "https://challenges.cloudflare.com/*"].map((urlPattern) => ({ urlPattern })) });
 await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 1200, deviceScaleFactor: 1, mobile: false });
 const evaluate = async (expression, contextId) => {
@@ -198,6 +200,7 @@ async function give({ first, email, amount, often = "Monthly", card = "424242424
   await press("Sponsor Burt");
   await until("the checkout", `document.getElementById("co-form")?.offsetParent != null`);
   if (often !== "Monthly") await evaluate(`[...document.querySelectorAll("button")].find((b) => b.offsetParent && b.textContent.trim() === ${JSON.stringify(often)}).click()`);
+  else await press(["10", "25", "50"].includes(amount) ? `$${amount}` : "Other amount");
   for (const [id, value] of [["co-amount", amount], ["co-first", first], ["co-email", email]]) {
     await evaluate(`(() => { const f = document.getElementById("${id}"); f.value = ${JSON.stringify(value)}; f.dispatchEvent(new Event("input", { bubbles: true })); f.dispatchEvent(new Event("change", { bubbles: true })); })()`);
   }

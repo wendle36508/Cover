@@ -14,7 +14,7 @@
 <nav class="nav split"><div class="wrap"><a class="logo" href="index.html"><img src="brand/logo.png" alt="Cover"></a><div class="right"><a class="signin" href="javascript:history.back()">Back</a></div></div></nav>
 <main class="wrap"><div class="legal">
   <h1>Privacy policy</h1>
-  <p class="date">Last updated December 26, 2026</p>
+  <p class="date">Last updated December 27, 2026</p>
 
   <p>Cover is software that lets nonprofits take sponsorships. It's run by Tanner Wendle. This page explains what information Cover collects, why, and who sees it. Questions: <a href="mailto:hello@covergiving.com">hello@covergiving.com</a>.</p>
 
@@ -40,17 +40,27 @@
     <li>To keep basic, private totals (like how many sponsors and nonprofits use Cover over time) so we can improve Cover and report our growth. These totals never include your name or email.</li>
   </ul>
 
+  <h2>Site analytics</h2>
+  <p>We use PostHog to learn how people use Cover's website: which pages they visit, what they click, where they came from (like a Facebook post or a printed sign), and whether a visit ended in a sponsorship. PostHog can also replay how a page looked during a visit, so we can spot confusing parts and fix them.</p>
+  <ul>
+    <li><strong>What we never collect:</strong> anything you type (every box is hidden), your card details (Stripe's card form isn't recorded at all), and your name or email.</li>
+    <li><strong>Pages with your own details are never replayed.</strong> We don't record My sponsorships, sign-in, your certificate, update links or the nonprofit dashboard. On sponsor pages, the words in the sign-up pop-up and the thank-you wall are hidden.</li>
+    <li><strong>A random ID, not your name.</strong> Each browser gets a random ID. If you sponsor, we keep that random ID with your sponsorship so we can count the visit as a completed sponsorship. Nonprofit teams are counted by their Cover account number, never their email.</li>
+    <li><strong>Do Not Track is respected.</strong> If your browser sends Do Not Track or Global Privacy Control, analytics doesn't run for you at all.</li>
+  </ul>
+
   <h2>Who sees it</h2>
   <ul>
     <li><strong>The nonprofit you sponsor.</strong> Only its own team, never other nonprofits.</li>
     <li><strong>Stripe</strong>, which processes payments.</li>
     <li><strong>Cloudflare</strong>, which runs the robot check at checkout. It looks at things like your browser and internet address to tell people from bots.</li>
     <li><strong>Supabase</strong>, which hosts Cover's database, and our email provider, which sends sign-in links and sponsorship updates (like a note when the animal you follow is adopted). They only use it to provide those services to us.</li>
+    <li><strong>PostHog</strong>, which runs the site analytics described above, on servers in the US. It only uses it to provide that service to us.</li>
   </ul>
   <p>We don't sell your information, and we don't use advertising trackers.</p>
 
   <h2>What's stored in your browser</h2>
-  <p>If you sign in, your browser keeps your sign-in session. Cover doesn't use advertising cookies.</p>
+  <p>If you sign in, your browser keeps your sign-in session. PostHog keeps its random ID in your browser (a small cookie and local storage) so it can tell one visit from the next. Cover doesn't use advertising cookies.</p>
 
   <h2>Keeping and deleting it</h2>
   <p>We keep your information while your sponsorship or account is active. Email us to see or delete what Cover has about you. Nonprofits and Stripe may need to keep payment records for tax and legal reasons.</p>
@@ -65,5 +75,6 @@
   <img src="brand/logo-cream.png" alt="Cover">
   <div><a href="index.html">Sponsor a nonprofit</a><a href="nonprofits.html">For nonprofits</a><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a><a href="mailto:hello@covergiving.com">hello@covergiving.com</a></div>
 </div></footer>
+<script type="module" src="js/page-steps.js"></script>
 </body>
 </html>

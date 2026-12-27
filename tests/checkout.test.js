@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { buttonText, frequencyNote, FREQUENCIES, latestGiftDay, readAmount, todayIso } from "../docs/js/checkout-logic.js";
+import { buttonText, chosenAmount, frequencyNote, FREQUENCIES, latestGiftDay, OTHER_AMOUNT, readAmount, SUGGESTED_MONTHLY_CENTS, todayIso, typesAmount } from "../docs/js/checkout-logic.js";
 import { chargePlan, oneTimeFeeCents } from "../supabase/functions/_shared/fees.js";
 import { amountChange, readAmountCents, subscriptionInterval } from "../supabase/functions/_shared/portal.js";
 import { changesForEvent, checkoutRequest, INTERVALS, monthlyEquivalent, readGift, readGiving, readSignup, syncAction } from "../supabase/functions/_shared/sponsorship.js";
@@ -30,6 +30,20 @@ test("any amount from $5, with a top limit for each frequency", () => {
   assert.match(readAmount("12001", "year").error, /\$12,000 a year/);
   assert.deepEqual(readAmount("5000", "once"), { cents: 500000 });
   for (const bad of ["", "ten", "-5", "25.555", "1e3"]) assert.match(readAmount(bad).error, /like 25/, bad);
+});
+
+test("monthly amounts to tap: $10, $25, $50 or their own; Yearly and One time are always typed", () => {
+  assert.deepEqual(SUGGESTED_MONTHLY_CENTS, [1000, 2500, 5000]);
+  for (const cents of SUGGESTED_MONTHLY_CENTS) assert.deepEqual(chosenAmount("month", cents, "999"), { cents }, "what's left in the hidden box never counts");
+  assert.deepEqual(chosenAmount("month", null, "25"), { error: "Pick an amount first." }, "nothing is picked for them");
+  assert.deepEqual(chosenAmount("month", 1234, ""), { error: "Pick an amount first." });
+  assert.deepEqual(chosenAmount("month", OTHER_AMOUNT, "18"), { cents: 1800 });
+  assert.match(chosenAmount("month", OTHER_AMOUNT, "4").error, /smallest gift is \$5/);
+  for (const key of ["year", "once"]) {
+    assert.equal(typesAmount(key, 2500), true);
+    assert.match(chosenAmount(key, 2500, "").error, /like 25/, "a tapped monthly amount never becomes a yearly or one-time gift");
+    assert.deepEqual(chosenAmount(key, 2500, "200"), { cents: 20000 });
+  }
 });
 
 test("the button says exactly what will happen", () => {
