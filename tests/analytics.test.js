@@ -96,6 +96,7 @@ test("before_send cleans every web address in an event", () => {
   assert.equal(event.properties.$referrer, "https://covergiving.com/updates.html");
   assert.equal(event.$set_once.$initial_current_url, "https://covergiving.com/certificate.html");
   assert.equal(event.properties.org, "lucky");
+  assert.equal(event.properties.$geoip_disable, true, "no guessing the visitor's city or zip");
   assert.equal(scrubEvent(null), null);
 });
 

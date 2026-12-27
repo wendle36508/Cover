@@ -81,12 +81,14 @@ function scrubObject(object) {
   return object;
 }
 
-/** PostHog's before_send step: every web address in the event loses its secret codes. Returns the event. */
+/** PostHog's before_send step: every web address in the event loses its secret codes, and PostHog is told not to
+ * guess where the visitor is (city, zip) from their internet address. Returns the event. */
 export function scrubEvent(event) {
   if (!event || typeof event !== "object") return event;
   scrubObject(event.properties);
   scrubObject(event.$set);
   scrubObject(event.$set_once);
+  if (event.properties) event.properties.$geoip_disable = true;
   return event;
 }
 
