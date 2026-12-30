@@ -6,8 +6,8 @@
 
 import { track } from "./page-steps.js";
 import {
-  buttonText, chosenAmount, dollars, frequency, frequencyNote, FREQUENCIES, GIFTS_READY, latestGiftDay, OTHER_AMOUNT, SUGGESTED_MONTHLY_CENTS, todayIso, typesAmount,
-} from "./checkout-logic.js?v=20261228a";
+  buttonText, chosenAmount, dollars, frequency, frequencyNote, FREQUENCIES, GIFTS_READY, latestGiftDay, OTHER_AMOUNT, SUGGESTED_MONTHLY_CENTS, thanksText, todayIso, typesAmount,
+} from "./checkout-logic.js?v=20261230a";
 import { STRIPE_PUBLISHABLE_KEY, TURNSTILE_SITE_KEY } from "./config.js";
 import { coveredTotalCents, formatCents } from "./fees.js";
 import { startSponsorship } from "./live.js?v=20261228a";
@@ -337,9 +337,7 @@ async function pay(values) {
 function showThanks(values) {
   step("co-done");
   $("co-thanks-title").textContent = `Thank you, ${values.firstName}!`;
-  $("co-thanks-body").textContent = state.org.thanks
-    ? String(state.org.thanks)
-    : `Your gift helps ${state.item.name} and ${midSentence(state.org.everyone)}.`;
+  $("co-thanks-body").textContent = thanksText(state.interval, state.org.thanks, state.item.name, midSentence(state.org.everyone));
   $("co-thanks-sig").textContent = state.org.name;
   const charged = values.chargedCents ?? values.amountCents;
   $("co-done-fine").textContent = state.interval === "once"

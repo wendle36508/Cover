@@ -7,7 +7,7 @@
 
 import { track } from "./page-steps.js";
 import { applyBrand, applyTheme, safeImageUrl } from "./brand.js?v=20261125b";
-import { backWasForCheckout, openCheckout, setUpCheckout, showReturnThanks } from "./checkout.js?v=20261228a";
+import { backWasForCheckout, openCheckout, setUpCheckout, showReturnThanks } from "./checkout.js?v=20261230a";
 import { loadLiveOrg } from "./live.js?v=20261228a";
 import { NO_PHOTO } from "./no-photo.js?v=20261226a";
 import { shareLink } from "./share.js?v=20261228a";

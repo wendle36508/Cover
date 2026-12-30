@@ -49,6 +49,14 @@ export function buttonText(cents, key = "month") {
   return key === "once" ? `Continue to give ${dollars(cents)}` : `Continue to ${dollars(cents)} ${frequency(key).per}`;
 }
 
+/**
+ * The thank-you after paying. The nonprofit's own message is written for monthly sponsors ("Your monthly
+ * gift..."), so yearly and one-time givers get a line that's true for them instead.
+ */
+export function thanksText(key, custom, itemName, everyone) {
+  return key === "month" && custom ? String(custom) : `Your gift helps ${itemName} and ${everyone}.`;
+}
+
 /** Today's date where the donor is, as YYYY-MM-DD (the earliest a gift can arrive). */
 export function todayIso(now = new Date()) {
   const local = new Date(now.getTime() - now.getTimezoneOffset() * 60000);

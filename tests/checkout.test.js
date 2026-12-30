@@ -1,9 +1,10 @@
 // Tests for the new checkout (phase 3): any amount; Monthly, Yearly or One time; gifts; Cover's fee on
 // one-time gifts; how one-time gifts are recorded; totals; and yearly gifts in My gifts. Run with: npm test
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
-import { buttonText, chosenAmount, frequencyNote, FREQUENCIES, latestGiftDay, OTHER_AMOUNT, readAmount, SUGGESTED_MONTHLY_CENTS, todayIso, typesAmount } from "../docs/js/checkout-logic.js";
+import { buttonText, chosenAmount, frequencyNote, FREQUENCIES, latestGiftDay, OTHER_AMOUNT, readAmount, SUGGESTED_MONTHLY_CENTS, thanksText, todayIso, typesAmount } from "../docs/js/checkout-logic.js";
 import { chargePlan, oneTimeFeeCents } from "../supabase/functions/_shared/fees.js";
 import { amountChange, readAmountCents, subscriptionInterval } from "../supabase/functions/_shared/portal.js";
 import { changesForEvent, checkoutRequest, INTERVALS, monthlyEquivalent, readGift, readGiving, readSignup, syncAction } from "../supabase/functions/_shared/sponsorship.js";
@@ -18,6 +19,22 @@ const request = (plan, signup = SIGNUP) => checkoutRequest({ nonprofit: NONPROFI
 
 test("Monthly comes first, then Yearly and One time", () => {
   assert.deepEqual(FREQUENCIES.map((f) => f.label), ["Monthly", "Yearly", "One time"]);
+});
+
+test("only monthly givers see the nonprofit's own monthly thank-you", () => {
+  const custom = "Thank you for becoming a sponsor! Your monthly gift helps our dogs.";
+  const plain = "Your gift helps Fiona and dogs in our foster homes.";
+  const text = (key, words) => thanksText(key, words, "Fiona", "dogs in our foster homes");
+  assert.equal(text("month", custom), custom);
+  assert.equal(text("year", custom), plain);
+  assert.equal(text("once", custom), plain);
+  for (const none of [undefined, null, ""]) assert.equal(text("month", none), plain);
+});
+
+test("the checkout page's thank-you follows how often they give", () => {
+  const page = readFileSync(new URL("../docs/js/checkout.js", import.meta.url), "utf8");
+  assert.match(page, /thanksText\(state\.interval, state\.org\.thanks,/);
+  assert.equal((page.match(/org\.thanks/g) ?? []).length, 1, "no other way to show the monthly message");
 });
 
 test("any amount from $5, with a top limit for each frequency", () => {
